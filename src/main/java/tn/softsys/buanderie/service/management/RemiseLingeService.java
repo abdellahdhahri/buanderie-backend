@@ -109,6 +109,12 @@ public class RemiseLingeService {
             );
         }
 
+        // l'agent qui scanne son badge reçoit lui-même ses linges : sans « id », ce sont ses collectes
+        // (et celles de son service d'affectation) qui sont remises
+        if (id == null) {
+            id = personnelRemise.getId();
+        }
+
         List<Collecte> collectesOuvertes = collectesNonClotureesAvecReste(id);
 
         if (collectesOuvertes.isEmpty()) {
@@ -531,6 +537,7 @@ public class RemiseLingeService {
 
         linge.setEtat(EtatLinge.LIVRE);
         linge.setArsenalEmplacementID(null);
+        linge.setEtagereId(null);
         lingeRepository.save(linge);
 
         historiqueRepo.save(HistoriqueLinge.builder()

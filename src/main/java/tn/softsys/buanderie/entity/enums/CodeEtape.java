@@ -9,7 +9,8 @@ public enum CodeEtape {
     SECHAGE("Séchage", Zone.ZONE_PROPRE, 50, false, "LIG1601", EtatLinge.SECHE),
     PLIAGE("Pliage", Zone.ZONE_PROPRE, 60, false, "LIG1602", EtatLinge.PLIE),
     STOCKAGE("Stockage", Zone.ZONE_PROPRE, 70, false, "LIG1603", EtatLinge.STOCKE),
-    DISTRIBUTION("Distribution", Zone.ZONE_PROPRE, 80, true, "LIG1605", EtatLinge.LIVRE);
+    LIVRAISON("Livraison", Zone.ZONE_PROPRE, 80, false, "LIG1604", EtatLinge.LIVRE),
+    DISTRIBUTION("Distribution", Zone.ZONE_PROPRE, 90, true, "LIG1605", EtatLinge.LIVRE);
 
     private final String nom;
     private final Zone zone;

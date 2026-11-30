@@ -34,15 +34,29 @@ public class AuthService {
     private final CubixClient cubixClient;
     private final CubixTokenStore cubixTokens;
 
-    public AuthService(JwtService jwtService, CubixClient cubixClient, CubixTokenStore cubixTokens) {
+    private final tn.softsys.buanderie.repository.PersonnelRepository personnelRepository;
+    private final tn.softsys.buanderie.repository.PersonnelLingeEtapeRepository personnelEtapeRepository;
+    private final tn.softsys.buanderie.repository.LingeEtapeRepository etapeRepository;
+
+    public AuthService(JwtService jwtService, CubixClient cubixClient, CubixTokenStore cubixTokens,
+                       tn.softsys.buanderie.repository.PersonnelRepository personnelRepository,
+                       tn.softsys.buanderie.repository.PersonnelLingeEtapeRepository personnelEtapeRepository,
+                       tn.softsys.buanderie.repository.LingeEtapeRepository etapeRepository) {
         this.jwtService = jwtService;
         this.cubixClient = cubixClient;
         this.cubixTokens = cubixTokens;
+        this.personnelRepository = personnelRepository;
+        this.personnelEtapeRepository = personnelEtapeRepository;
+        this.etapeRepository = etapeRepository;
     }
 
 
 
-
+    /**
+     * Connexion avec un compte CUBIX : Login/Mobile donne un jeton, gardé côté serveur pour cet utilisateur
+     * (il sert ensuite aux appels d'intégration). L'identité vient de Ping, les droits des étapes où la
+     * personne est habilitée (Etapes). Le navigateur ne reçoit que le JWT de cette application.
+     */
     public LoginResponseDTO login(String login, String password) {
 
         if (login == null || login.isBlank()) {
@@ -59,11 +73,67 @@ public class AuthService {
 
     /** Connexion par badge : CUBIX donne le jeton du compte lié au badge (voir Login/MobileBadge). */
     public LoginResponseDTO loginByBadge(String codeBarre) {
+        return loginByBadge(codeBarre, null);
+    }
+
+    /**
+     * Connexion par badge (MobileBadge : le jeton CUBIX est obtenu sans mot de passe). L'habilitation aux
+     * étapes vient de nos tables internes (personnel_linge_etape) ; si etapeId est donné, l'agent doit y être
+     * habilité (un administrateur l'est toujours), sinon la connexion est refusée.
+     */
+    public LoginResponseDTO loginByBadge(String codeBarre, Long etapeId) {
         if (codeBarre == null || codeBarre.isBlank()) {
             throw new BusinessException("Code barre obligatoire");
         }
         CubixClient.ConnexionBadge connexion = cubixClient.seConnecterParBadge(codeBarre);
-        return ouvrirSession(connexion.login(), connexion.jeton(), connexion.privileges());
+        String jeton = connexion.jeton();
+        CubixClient.Identite identite = cubixClient.ping(jeton);
+
+        boolean admin = identite.administrateur();
+        // connexion par badge : l'accès se décide par l'habilitation d'étape (nos tables), pas par les privilèges LIG
+        List<String> privileges = connexion.privileges() == null ? new ArrayList<>() : connexion.privileges();
+
+        tn.softsys.buanderie.entity.Personnel agent = personnelRepository.findByCodeBarre(codeBarre.trim());
+        if (agent == null) {
+            throw new BusinessException("Agent introuvable dans l'application pour ce badge : " + codeBarre.trim());
+        }
+        if (Boolean.FALSE.equals(agent.getActif())) {
+            throw new BusinessException("Cet agent est inactif.");
+        }
+
+        List<tn.softsys.buanderie.entity.LingeEtape> etapes = etapeRepository.findAllByOrderByOrdreAsc();
+        List<tn.softsys.buanderie.entity.LingeEtape> habilitees = new ArrayList<>();
+        for (tn.softsys.buanderie.entity.LingeEtape e : etapes) {
+            if (admin || personnelEtapeRepository.existsByPersonnelIdAndLingeEtapeId(agent.getId(), e.getId())) {
+                habilitees.add(e);
+            }
+        }
+
+        if (etapeId != null && habilitees.stream().noneMatch(e -> e.getId().equals(etapeId))) {
+            String nom = etapes.stream().filter(e -> e.getId().equals(etapeId))
+                    .map(tn.softsys.buanderie.entity.LingeEtape::getNom).findFirst().orElse("#" + etapeId);
+            throw new BusinessException("Vous n'êtes pas habilité pour l'étape « " + nom + " ».");
+        }
+
+        List<Map<String, Object>> etapesDto = new ArrayList<>();
+        for (tn.softsys.buanderie.entity.LingeEtape e : habilitees) {
+            Map<String, Object> m = new java.util.LinkedHashMap<>();
+            m.put("id", e.getId());
+            m.put("nom", e.getNom());
+            m.put("code", e.getCode() != null ? e.getCode().name() : null);
+            etapesDto.add(m);
+        }
+
+        String identifiant = connexion.login();
+        cubixTokens.enregistrer(identifiant, jeton);
+
+        UserDTO userDTO = new UserDTO(identite.id(), identifiant, identite.nom(), identite.codeBarre(), null, null);
+        SecurityUser securityUser = new SecurityUser(identifiant, admin, privileges);
+        String token = jwtService.generateToken(securityUser);
+
+        LoginResponseDTO reponse = new LoginResponseDTO(token, identifiant, admin, privileges, identite.codeBarre(), userDTO);
+        reponse.setEtapes(etapesDto);
+        return reponse;
     }
 
     private LoginResponseDTO ouvrirSession(String identifiant, String jeton, List<String> privileges) {

@@ -26,6 +26,9 @@ public interface RemiseLingeLingeRepository extends JpaRepository<RemiseLingeLin
 
     Optional<RemiseLingeLinge> findByRemiseLinge_IdAndLinge_Id(Long remiseLingeId, Long lingeId);
 
+    // Remise (non rangée) à laquelle appartient un linge : détecte un linge scanné dans la mauvaise remise
+    Optional<RemiseLingeLinge> findFirstByLinge_IdAndDateRangementIsNullOrderByDateScanDesc(Long lingeId);
+
     long countByRemiseLinge_IdAndDateRangementIsNull(Long remiseLingeId);
 
     // Dernier rangement en arsenal d'un linge (pour l'annuler)

@@ -47,6 +47,7 @@ public class ReceptionArsenalService {
     private final LingeRepository lingeRepository;
     private final LingeArsenalRepository lingeArsenalRepository;
     private final HistoriqueLingeRepository historiqueLingeRepository;
+    private final tn.softsys.buanderie.service.Reporting.NotificationService notificationService;
 
     @Transactional
     public ReceptionArsenal enregistrerReception(
@@ -317,6 +318,9 @@ public class ReceptionArsenalService {
         }
 
         if (quantiteComptee == null || quantiteComptee != aRanger.size()) {
+            notificationService.notifierEcartReception("Écart de quantité à la réception",
+                    "Remise " + remise.getNumeroLivraison() + " : " + quantiteComptee
+                            + " linge(s) compté(s) pour " + aRanger.size() + " attendu(s).", null);
             throw new IllegalArgumentException("Quantité non conforme : " + quantiteComptee
                     + " comptée(s) pour " + aRanger.size() + " attendue(s). Rangez les linges un par un.");
         }
@@ -348,9 +352,19 @@ public class ReceptionArsenalService {
 
         RemiseLingeLinge lien = remiseLingeLingeRepository
                 .findByRemiseLinge_IdAndLinge_Id(remiseLingeId, linge.getId())
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Le linge " + linge.getCodeBarre() + " ne fait pas partie de la remise "
-                                + remise.getNumeroLivraison() + "."));
+                .orElse(null);
+
+        if (lien == null) {
+            // linge incorrect : scanné alors qu'il n'est pas dans cette remise
+            String ailleurs = remiseLingeLingeRepository
+                    .findFirstByLinge_IdAndDateRangementIsNullOrderByDateScanDesc(linge.getId())
+                    .map(r -> " Il appartient à la remise " + r.getRemiseLinge().getNumeroLivraison() + ".")
+                    .orElse("");
+            String message = "Linge incorrect : " + linge.getCodeBarre() + " ne fait pas partie de la remise "
+                    + remise.getNumeroLivraison() + "." + ailleurs;
+            notificationService.notifierEcartReception("Linge incorrect à la réception", message, linge);
+            throw new IllegalArgumentException(message);
+        }
 
         if (lien.getDateRangement() != null) {
             throw new IllegalArgumentException("Le linge " + linge.getCodeBarre() + " est déjà rangé.");
@@ -364,6 +378,42 @@ public class ReceptionArsenalService {
         reponse.put("categorie", lien.getCategorie().name());
         reponse.put("arsenalEmplacementID", cible.getEmplacementID());
         reponse.put("resteARanger", remiseLingeLingeRepository.countByRemiseLinge_IdAndDateRangementIsNull(remiseLingeId));
+        return reponse;
+    }
+
+    /**
+     * Fin de la réception d'une remise par l'agent : s'il reste des linges non scannés, c'est un écart
+     * (notification) ; les linges manquants sont listés. Rien n'est annulé : l'agent peut continuer ensuite.
+     */
+    @Transactional
+    public Map<String, Object> terminerReception(Long remiseLingeId, String badgeAgent) {
+        RemiseLinge remise = remiseLingeRepository.findById(remiseLingeId)
+                .orElseThrow(() -> new IllegalArgumentException("Remise introuvable."));
+        PersonnelDto agent = badgeAgent != null && !badgeAgent.isBlank() ? getAgent(badgeAgent) : null;
+
+        List<RemiseLingeLinge> manquants = remiseLingeLingeRepository.findARanger(remiseLingeId);
+
+        Map<String, Object> reponse = new LinkedHashMap<>();
+        reponse.put("remiseLingeId", remiseLingeId);
+        reponse.put("numeroLivraison", remise.getNumeroLivraison());
+        reponse.put("complete", manquants.isEmpty());
+        reponse.put("nbManquants", manquants.size());
+        reponse.put("manquants", manquants.stream().map(r -> {
+            Map<String, Object> l = new LinkedHashMap<>();
+            l.put("lingeId", r.getLinge().getId());
+            l.put("codeBarre", r.getLinge().getCodeBarre());
+            l.put("categorie", r.getCategorie().name());
+            return l;
+        }).toList());
+
+        if (!manquants.isEmpty()) {
+            String exemples = manquants.stream().limit(5)
+                    .map(r -> r.getLinge().getCodeBarre()).collect(Collectors.joining(", "));
+            notificationService.notifierEcartReception("Écart à la réception",
+                    "Remise " + remise.getNumeroLivraison() + " : " + manquants.size()
+                            + " linge(s) non reçu(s)" + (agent != null ? " par " + agent.getNomPrenom() : "")
+                            + ". Ex. : " + exemples, manquants.get(0).getLinge());
+        }
         return reponse;
     }
 

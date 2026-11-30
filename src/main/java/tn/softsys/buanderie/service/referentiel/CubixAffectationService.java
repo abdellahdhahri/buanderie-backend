@@ -16,7 +16,6 @@ import tn.softsys.buanderie.entity.enums.TypeConnecteur;
 import tn.softsys.buanderie.exception.BusinessException;
 import tn.softsys.buanderie.security.CubixTokenStore;
 
-
 @Service
 @RequiredArgsConstructor
 public class CubixAffectationService {
@@ -65,19 +64,19 @@ public class CubixAffectationService {
         }
     }
 
-    /** Catégories d'étape CUBIX : 0 collage, 2 tri, 3 lavage, 4 séchage, 5 pliage, 6 stockage, 7 livraison. */
     private Integer categorieCubix(CodeEtape code) {
         if (code == null) {
             return null;
         }
         return switch (code) {
             case COLLECTE -> 0;
+            case RECEPTION -> 1;
             case TRI -> 2;
             case LAVAGE -> 3;
             case SECHAGE -> 4;
             case PLIAGE -> 5;
             case STOCKAGE -> 6;
-            case DISTRIBUTION -> 7;
+            case LIVRAISON -> 7;
             default -> null;
         };
     }

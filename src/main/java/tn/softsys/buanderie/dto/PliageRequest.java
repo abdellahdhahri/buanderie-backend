@@ -9,4 +9,6 @@ public class PliageRequest {
 
     // elle  Peut contenir un code-barres OU un tag RFID
     private String codeOuTag;
+
+    private String codeBarreEtagere;
 }

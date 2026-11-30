@@ -34,13 +34,15 @@ public class AuthController {
         return ResponseEntity.noContent().build();
     }
 
+    // Login avec badge / code-barres
 
     @PostMapping("/login/badge")
     public ResponseEntity<LoginResponseDTO> loginByBadge(
-            @RequestParam String codeBarre) {
+            @RequestParam String codeBarre,
+            @RequestParam(required = false) Long etapeId) {
 
         LoginResponseDTO response =
-                authService.loginByBadge(codeBarre);
+                authService.loginByBadge(codeBarre, etapeId);
 
         return ResponseEntity.ok(response);
     }

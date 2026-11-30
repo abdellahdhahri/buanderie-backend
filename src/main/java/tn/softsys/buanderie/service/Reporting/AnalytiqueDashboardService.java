@@ -35,6 +35,8 @@ public class AnalytiqueDashboardService {
     private final NotificationService notificationService;
     private final ParcoursService parcoursService;
     private final ProfilExploitationService profilExploitationService;
+    private final ReclamationRepository reclamationRepo;
+    private final EtagereRepository etagereRepo;
 
     private static final int    SEUIL_CRITIQUE  = 3;
     private static final int    SEUIL_ATTENTION = 8;
@@ -56,6 +58,8 @@ public class AnalytiqueDashboardService {
         result.put("parcours",          buildParcours(linges));
         result.put("machines",          buildMachines(machines, debut));
         result.put("activiteAgents",    buildAgents(debut));
+        result.put("lingesManquants",   getLingesManquants(null, null));
+        result.put("lingesReclames",    getLingesReclames(null, null, null));
         return result;
     }
 
@@ -501,7 +505,7 @@ public class AnalytiqueDashboardService {
             case SECHAGE -> Set.of(EtatLinge.EN_SECHAGE, EtatLinge.SECHE);
             case PLIAGE -> Set.of(EtatLinge.PLIE);
             case STOCKAGE -> Set.of(EtatLinge.STOCKE);
-            case DISTRIBUTION -> Set.of(EtatLinge.LIVRE);
+            case LIVRAISON, DISTRIBUTION -> Set.of(EtatLinge.LIVRE);
         };
     }
 
@@ -549,5 +553,111 @@ public class AnalytiqueDashboardService {
         } catch (IllegalArgumentException e) {
             return typeOp;
         }
+    }
+
+    // ───────────── Linges manquants / réclamés ─────────────
+
+    /** Linges déclarés manquants (état MANQUANT) : filtres service et recherche sur le code-barres. */
+    public Map<String, Object> getLingesManquants(Long serviceId, String q) {
+        String recherche = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
+        List<Map<String, Object>> lignes = new ArrayList<>();
+        Map<String, Integer> parCategorie = new TreeMap<>();
+        Map<String, Integer> parService = new TreeMap<>();
+
+        for (Linge l : lingeRepo.findByEtat(EtatLinge.MANQUANT)) {
+            if (serviceId != null && !serviceId.equals(l.getServiceId())) continue;
+            if (!recherche.isEmpty()
+                    && !((l.getCodeBarre() == null ? "" : l.getCodeBarre()) + " "
+                    + (l.getDesignation() == null ? "" : l.getDesignation())).toLowerCase(Locale.ROOT).contains(recherche)) continue;
+
+            String categorie = l.getCategorie() != null ? l.getCategorie().name() : "SANS_CATEGORIE";
+            String service = nomService(l.getServiceId());
+
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("lingeId", l.getId());
+            m.put("codeBarre", l.getCodeBarre());
+            m.put("designation", l.getDesignation());
+            m.put("categorie", categorie);
+            m.put("serviceId", l.getServiceId());
+            m.put("service", service);
+            m.put("litId", l.getLitId());
+            m.put("chambreId", l.getChambreId());
+            historiqueRepo.findByLingeIdOrderByDateOperationDesc(l.getId()).stream()
+                    .filter(h -> h.getEtatApres() == EtatLinge.MANQUANT)
+                    .findFirst()
+                    .ifPresent(h -> m.put("dateDeclaration", h.getDateOperation()));
+            lignes.add(m);
+            parCategorie.merge(categorie, 1, Integer::sum);
+            parService.merge(service == null ? "Sans service" : service, 1, Integer::sum);
+        }
+
+        Map<String, Object> rep = new LinkedHashMap<>();
+        rep.put("total", lignes.size());
+        rep.put("parCategorie", parCategorie);
+        rep.put("parService", parService);
+        rep.put("linges", lignes);
+        return rep;
+    }
+
+    /**
+     * Linges en réclamation en cours (trou, déchiré…) avec leur étagère hors service.
+     * Filtres : type de réclamation, catégorie de linge, recherche sur le code-barres.
+     */
+    public Map<String, Object> getLingesReclames(TypeReclamation type, CategLinge categorie, String q) {
+        String recherche = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
+        List<Map<String, Object>> lignes = new ArrayList<>();
+        Map<String, Integer> parType = new TreeMap<>();
+        int sansEtagere = 0;
+
+        for (tn.softsys.buanderie.entity.Reclamation r : reclamationRepo.findAll()) {
+            Linge l = r.getLinge();
+            if (l == null) continue; // réclamation machine
+            if (r.getStatus() == tn.softsys.buanderie.entity.Reclamation.StatutReclamation.RESOLUE
+                    || r.getStatus() == tn.softsys.buanderie.entity.Reclamation.StatutReclamation.FERMEE) continue;
+            if (type != null && r.getType() != type) continue;
+            if (categorie != null && l.getCategorie() != categorie) continue;
+            if (!recherche.isEmpty()
+                    && !((l.getCodeBarre() == null ? "" : l.getCodeBarre()) + " "
+                    + (r.getDescription() == null ? "" : r.getDescription())).toLowerCase(Locale.ROOT).contains(recherche)) continue;
+
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("reclamationId", r.getId());
+            m.put("type", r.getType() != null ? r.getType().name() : null);
+            m.put("statut", r.getStatus() != null ? r.getStatus().name() : null);
+            m.put("dateCreation", r.getDateCreation());
+            m.put("description", r.getDescription());
+            m.put("declarant", r.getPersonnelNom());
+            m.put("lingeId", l.getId());
+            m.put("codeBarre", l.getCodeBarre());
+            m.put("categorie", l.getCategorie() != null ? l.getCategorie().name() : null);
+            m.put("etatLinge", l.getEtat() != null ? l.getEtat().name() : null);
+            m.put("service", nomService(l.getServiceId()));
+
+            if (l.getEtagereId() != null && l.getEtat() == EtatLinge.HORS_SERVICE) {
+                var e = etagereRepo.findById(l.getEtagereId()).orElse(null);
+                if (e != null) {
+                    m.put("etagere", e.getCode());
+                    m.put("etagereCodeBarre", e.getCodeBarre());
+                }
+            }
+            if (m.get("etagere") == null && l.getEtat() == EtatLinge.HORS_SERVICE) {
+                sansEtagere++;
+            }
+            lignes.add(m);
+            parType.merge(r.getType() != null ? r.getType().name() : "AUTRE", 1, Integer::sum);
+        }
+
+        Map<String, Object> rep = new LinkedHashMap<>();
+        rep.put("total", lignes.size());
+        rep.put("parType", parType);
+        rep.put("horsServiceSansEtagere", sansEtagere);
+        rep.put("reclamations", lignes);
+        return rep;
+    }
+
+    private String nomService(Long serviceId) {
+        if (serviceId == null) return null;
+        return serviceRepository.findById(serviceId)
+                .map(tn.softsys.buanderie.entity.ServiceEntity::getNom).orElse(null);
     }
 }

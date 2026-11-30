@@ -321,6 +321,15 @@ public class CollecteChambreService {
             List<Linge> lingesLivre =
                     new ArrayList<>(linges);
 
+            // Un linge déclaré « propre » lors d'une collecte précédente garde le statut PROPRE :
+            // on le remet à zéro à l'ouverture d'une nouvelle collecte pour qu'il soit de nouveau collectable.
+            for (Linge l : lingesLivre) {
+                if (l.getStatutCollecte() == StatutCollecteLinge.PROPRE) {
+                    l.setStatutCollecte(null);
+                    lingeRepo.save(l);
+                }
+            }
+
 
             // ----------------------------------------------------
             // DEBUG

@@ -184,6 +184,10 @@ public class Linge {
     @Column(name = "arsenal_emplacement_id")
     private Long arsenalEmplacementID;
 
+    /** Étagère de stockage temporaire en buanderie (après pliage, avant livraison). */
+    @Column(name = "etagere_id")
+    private Long etagereId;
+
 
 
 

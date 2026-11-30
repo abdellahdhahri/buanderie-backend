@@ -23,7 +23,8 @@ public final class OperationsEtape {
         ETAPES.put(TypeOperation.FIN_SECHAGE, CodeEtape.SECHAGE);
         ETAPES.put(TypeOperation.PLIAGE, CodeEtape.PLIAGE);
         ETAPES.put(TypeOperation.MISE_EN_STOCKAGE, CodeEtape.STOCKAGE);
-        ETAPES.put(TypeOperation.LIVRAISON, CodeEtape.DISTRIBUTION);
+        ETAPES.put(TypeOperation.LIVRAISON, CodeEtape.LIVRAISON);
+        ETAPES.put(TypeOperation.DISTRIBUTION, CodeEtape.DISTRIBUTION);
 
         LIBELLES.put(TypeOperation.COLLECTE, "Collecte");
         LIBELLES.put(TypeOperation.RECEPTION_BAC, "Réception du bac");
@@ -37,7 +38,8 @@ public final class OperationsEtape {
         LIBELLES.put(TypeOperation.PLIAGE, "Pliage");
         LIBELLES.put(TypeOperation.COLLAGE, "Collage / étiquetage");
         LIBELLES.put(TypeOperation.MISE_EN_STOCKAGE, "Mise en stockage");
-        LIBELLES.put(TypeOperation.LIVRAISON, "Livraison");
+        LIBELLES.put(TypeOperation.LIVRAISON, "Livraison (remise des linges)");
+        LIBELLES.put(TypeOperation.DISTRIBUTION, "Distribution");
         LIBELLES.put(TypeOperation.CREATION_RECLAMATION, "Réclamation créée");
         LIBELLES.put(TypeOperation.RESOLUTION_RECLAMATION, "Réclamation résolue");
         LIBELLES.put(TypeOperation.CHANGEMENT_ETAT_BAC, "Changement d'état du bac");

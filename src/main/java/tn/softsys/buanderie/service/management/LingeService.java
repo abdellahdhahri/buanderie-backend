@@ -53,6 +53,19 @@ public class LingeService {
             Long serviceId,
             String search
     ) {
+        return getLingesPaged(page, size, categorie, etatStr, serviceId, search, false);
+    }
+
+    /** nonInitialises = true : seulement les linges sans ligne d'historique « Initialisation ». */
+    public Page<LingeDTO> getLingesPaged(
+            int page,
+            int size,
+            String categorie,
+            String etatStr,
+            Long serviceId,
+            String search,
+            boolean nonInitialises
+    ) {
 
         Pageable pageable = PageRequest.of(
                 page,
@@ -123,6 +136,17 @@ public class LingeService {
                                 designationPred
                         )
                 );
+            }
+
+            if (nonInitialises) {
+                jakarta.persistence.criteria.Subquery<Long> sq = query.subquery(Long.class);
+                jakarta.persistence.criteria.Root<tn.softsys.buanderie.entity.HistoriqueLinge> h =
+                        sq.from(tn.softsys.buanderie.entity.HistoriqueLinge.class);
+                sq.select(h.get("id")).where(
+                        cb.equal(h.get("linge"), root),
+                        cb.equal(h.get("typeOperation"), tn.softsys.buanderie.entity.enums.TypeOperation.CHANGEMENT_ETAT_LINGE),
+                        cb.like(h.get("observations"), "Initialisation%"));
+                predicates.add(cb.not(cb.exists(sq)));
             }
 
             return cb.and(

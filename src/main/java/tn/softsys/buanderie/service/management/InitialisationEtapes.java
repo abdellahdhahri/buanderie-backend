@@ -33,17 +33,37 @@ public class InitialisationEtapes {
                         .orElseGet(() -> creer(code));
             }
 
+            LingeEtape stockage = etapes[CodeEtape.STOCKAGE.ordinal()];
             if (suivanteRepository.count() == 0) {
-                for (int i = 0; i < etapes.length - 1; i++) {
-                    LingeEtapeSuivante lien = new LingeEtapeSuivante();
-                    lien.setEtape(etapes[i]);
-                    lien.setEtapeSuivante(etapes[i + 1]);
-                    suivanteRepository.save(lien);
+                // chaîne linéaire jusqu'au stockage, puis deux étapes finales parallèles
+                for (CodeEtape code : CodeEtape.values()) {
+                    if (code.ordinal() < CodeEtape.STOCKAGE.ordinal()) {
+                        lier(etapes[code.ordinal()], etapes[code.ordinal() + 1]);
+                    }
+                }
+                lier(stockage, etapes[CodeEtape.LIVRAISON.ordinal()]);
+                lier(stockage, etapes[CodeEtape.DISTRIBUTION.ordinal()]);
+            } else {
+                // base existante : toute étape finale sans précédente est rattachée au stockage
+                for (CodeEtape finale : new CodeEtape[] {CodeEtape.LIVRAISON, CodeEtape.DISTRIBUTION}) {
+                    LingeEtape etape = etapes[finale.ordinal()];
+                    if (suivanteRepository.findAllAvecEtapes().stream()
+                            .noneMatch(l -> l.getEtapeSuivante().getId().equals(etape.getId()))) {
+                        lier(stockage, etape);
+                        log.info("Étape « {} » rattachée à « Stockage ».", finale.getNom());
+                    }
                 }
             }
         } catch (Exception e) {
             log.error("Initialisation des étapes du parcours échouée : {}", e.getMessage(), e);
         }
+    }
+
+    private void lier(LingeEtape depart, LingeEtape arrivee) {
+        LingeEtapeSuivante lien = new LingeEtapeSuivante();
+        lien.setEtape(depart);
+        lien.setEtapeSuivante(arrivee);
+        suivanteRepository.save(lien);
     }
 
     private LingeEtape synchroniser(LingeEtape etape, CodeEtape code) {

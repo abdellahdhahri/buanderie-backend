@@ -38,8 +38,10 @@ public class PliageService {
     private final AgentRepository agentRepository;
     private final HistoriqueLingeRepository historiqueRepository;
     private final PersonnelRepository personnelRepository;
+   // private final tn.softsys.buanderie.service.Reporting.EmailService emailService;
     private final ParcoursService parcoursService;
     private final NotificationService notificationService;
+    private final tn.softsys.buanderie.service.management.EtagereService etagereService;
 
     @Transactional
     public Linge plier(PliageRequest request) {
@@ -67,6 +69,7 @@ public class PliageService {
         EtatLinge ancienEtat = linge.getEtat();
 
         linge.setEtat(EtatLinge.PLIE);
+        linge.setEtagereId(null);
 
         linge = lingeRepository.save(linge);
 
@@ -80,6 +83,11 @@ public class PliageService {
 
         if (linge.getCategorie() == CategLinge.UNIFORME) {
             notificationService.notifierUniformeStocke(linge);
+           // emailService.notifierUniformePret(linge);
+        }
+
+        if (request.getCodeBarreEtagere() != null && !request.getCodeBarreEtagere().isBlank()) {
+            etagereService.ranger(linge, request.getCodeBarreEtagere(), agent, false);
         }
 
         return linge;

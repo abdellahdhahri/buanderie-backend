@@ -30,6 +30,7 @@ public class ReclamationService {
     private final NotificationService notificationService;
     private final PersonnelRepository personnelRepository;
     private final PersonnelReferentielService personnelReferentielService;
+    private final tn.softsys.buanderie.service.management.EtagereService etagereService;
 
 
 
@@ -108,6 +109,15 @@ public class ReclamationService {
         linge.setEtat(nouvelEtat);
 
         lingeRepository.save(linge);
+
+        // Linge hors service : stocké sur une étagère « hors service » (indiquée ou choisie automatiquement)
+        if (nouvelEtat == EtatLinge.HORS_SERVICE) {
+            etagereService.rangerPanne(linge, request.getCodeBarreEtagere(), agent.getId());
+        } else if (linge.getEtagereId() != null) {
+            // Retour en retraitement : le linge quitte son étagère
+            linge.setEtagereId(null);
+            lingeRepository.save(linge);
+        }
 
 
         HistoriqueLinge historique = HistoriqueLinge.builder()

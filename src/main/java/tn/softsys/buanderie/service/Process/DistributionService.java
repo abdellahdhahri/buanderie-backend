@@ -51,7 +51,9 @@ public class DistributionService {
     public Map<String, Object> scanChambrePourDistribution(
             String codeBarre, String matriculeAgent) {
 
-        // Le scan d'une chambre est une simple lecture : le matricule de l'agent est facultatif.
+        personnelRepository.findByCodeBarre(matriculeAgent);
+//                .orElseThrow(() -> new ResourceNotFoundException(
+//                        "Agent", "matricule", matriculeAgent));
 
         ChambreDto chambre = chambreLitService.getChambreByCodeBarre(codeBarre);
         if (chambre == null) {
@@ -91,12 +93,10 @@ public class DistributionService {
 
         List<Map<String, Object>> dansChambre = lingeRepo
                 .findByChambreIdAndEtat(chambre.getId(), EtatLinge.LIVRE).stream()
-                // Seulement les linges posés sur la chambre elle-même (pas ceux d'un lit).
-                .filter(l -> l.getLitId() == null)
                 .map(l -> Map.<String, Object>of(
                         "lingeId",   l.getId(),
-                        "codeBarre", l.getCodeBarre() != null ? l.getCodeBarre() : "",
-                        "categorie", l.getCategorie() != null ? l.getCategorie().name() : ""))
+                        "codeBarre", l.getCodeBarre(),
+                        "categorie", l.getCategorie().name()))
                 .collect(Collectors.toList());
 
         return Map.of(
@@ -159,7 +159,7 @@ public class DistributionService {
                 .etatAvant(ancien)
                 .etatApres(EtatLinge.LIVRE)
                 .personnelId(agent.getId())
-                .typeOperation(TypeOperation.LIVRAISON)
+                .typeOperation(TypeOperation.DISTRIBUTION)
                 .dateOperation(LocalDateTime.now())
                 .observations("Distribué → lit=" + litId
                         + " chambre=" + chambreId
@@ -181,10 +181,7 @@ public class DistributionService {
 
     public Map<String, Object> getLingesStockePourService(Long serviceId,
                                                           String matriculeAgent) {
-        agentRepo.findByMatricule(matriculeAgent)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Agent", "matricule", matriculeAgent));
-
+        // lecture : badge non requis (il est demandé à la validation)
         ServiceEntity svc =
                 serviceRepository.findById(serviceId)
                         .orElseThrow(() -> new ResourceNotFoundException(
@@ -246,7 +243,7 @@ public class DistributionService {
                 .linge(linge)
                 .etatAvant(ancien).etatApres(EtatLinge.LIVRE)
                 .personnelId(agent.getId())
-                .typeOperation(TypeOperation.LIVRAISON)
+                .typeOperation(TypeOperation.DISTRIBUTION)
                 .dateOperation(LocalDateTime.now())
                 .observations("Distribué → service=" + serviceId)
                 .build());
@@ -324,13 +321,14 @@ public class DistributionService {
         linge.setEtat(EtatLinge.LIVRE);
         linge.setStatutCollecte(null);
         linge.setEmplacement(null);
+        linge.setEtagereId(null);
         lingeRepo.save(linge);
 
         historiqueRepo.save(HistoriqueLinge.builder()
                 .linge(linge)
                 .etatAvant(ancien).etatApres(EtatLinge.LIVRE)
                 .personnelId(agent.getId())
-                .typeOperation(TypeOperation.LIVRAISON)
+                .typeOperation(TypeOperation.DISTRIBUTION)
                 .dateOperation(LocalDateTime.now())
                 .observations("Uniforme → porteur=" + porteurId + " " + porteurNom)
                 .build());
@@ -406,7 +404,7 @@ public class DistributionService {
                 .linge(linge)
                 .etatAvant(ancien).etatApres(EtatLinge.LIVRE)
                 .personnelId(dist.getPersonnelId())
-                .typeOperation(TypeOperation.LIVRAISON)
+                .typeOperation(TypeOperation.DISTRIBUTION)
                 .dateOperation(LocalDateTime.now())
                 .observations("Distribution #" + distributionId
                         + " service=" + serviceId)
@@ -482,8 +480,7 @@ public class DistributionService {
     public Map<String, Object> distribuerSurChambre(Long chambreId,
                                                     String codeOuTag,
                                                     String matriculeAgent) {
-        // Pas de contrôle du niveau de rattachement : même quand le linge est rattaché au lit,
-        // certains linges (rideaux, couvertures…) n'ont pas de lit et se posent sur la chambre.
+        profilExploitationService.exigerNiveau(NiveauRattachement.CHAMBRE);
 
         Personnel agent = matriculeAgent == null || matriculeAgent.isBlank()
                 ? null
@@ -523,15 +520,15 @@ public class DistributionService {
                 .etatAvant(ancien)
                 .etatApres(EtatLinge.LIVRE)
                 .personnelId(agent.getId())
-                .typeOperation(TypeOperation.LIVRAISON)
+                .typeOperation(TypeOperation.DISTRIBUTION)
                 .dateOperation(LocalDateTime.now())
                 .observations("Distribué → chambre=" + chambreId + " service=" + serviceId)
                 .build());
 
         return Map.of(
                 "lingeId",   linge.getId(),
-                "codeBarre", linge.getCodeBarre() != null ? linge.getCodeBarre() : "",
-                "categorie", linge.getCategorie() != null ? linge.getCategorie().name() : "",
+                "codeBarre", linge.getCodeBarre(),
+                "categorie", linge.getCategorie().name(),
                 "chambreId", chambreId,
                 "serviceId", serviceId != null ? serviceId : 0L,
                 "statut",    "LIVRE"
@@ -563,7 +560,7 @@ public class DistributionService {
 
         EtatLinge etatPrecedent = EtatLinge.LIVRE;
         for (HistoriqueLinge h : historiqueRepo.findByLingeIdOrderByDateOperationDesc(linge.getId())) {
-            if (h.getTypeOperation() == TypeOperation.LIVRAISON) {
+            if (h.getTypeOperation() == TypeOperation.DISTRIBUTION) {
                 if (h.getEtatAvant() != null) {
                     etatPrecedent = h.getEtatAvant();
                 }

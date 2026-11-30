@@ -73,4 +73,8 @@ public interface LingeRepository extends JpaRepository<Linge, Long>, JpaSpecific
             EtatLinge etat
     );
 
+
+    long countByEtagereIdAndEtat(Long etagereId, EtatLinge etat);
+
+    List<Linge> findByEtagereIdAndEtatOrderByCategorieAscCodeBarreAsc(Long etagereId, EtatLinge etat);
 }

@@ -53,4 +53,10 @@ public class PersonnelDto {
 
     @JsonProperty("estMasquer")
     private Boolean estMasquer;
+
+    @JsonProperty("IdExterne")
+    private String idExterne;
+
+    @JsonProperty("Source")
+    private String source;
 }

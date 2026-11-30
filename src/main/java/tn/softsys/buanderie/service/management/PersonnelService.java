@@ -115,6 +115,8 @@ public class PersonnelService {
                 .fonctionId(p.getFonctionId())
                 .serviceId(p.getServiceId())
                 .serviceAffectationId(p.getServiceAffectationId())
+                .idExterne(p.getIdExterne())
+                .source(p.getSource() != null ? p.getSource().name() : null)
                 .visible(p.getActif())
                 .estMasquer(!Boolean.TRUE.equals(p.getActif()))
                 .build();

@@ -21,6 +21,12 @@ public class PersonnelLingeEtapeController {
 
 
 
+    /** Agents de la buanderie (table personnel_linge_etape) avec leurs étapes. */
+    @GetMapping("/agents")
+    public ResponseEntity<List<tn.softsys.buanderie.dto.AgentBuanderieDto>> getAgents() {
+        return ResponseEntity.ok(service.getAgentsAvecEtapes());
+    }
+
     @GetMapping("/linge-etape/{lingeEtapeId}/personnels")
     public ResponseEntity<List<Personnel>> getPersonnelByLingeEtapeId(
             @PathVariable Long lingeEtapeId

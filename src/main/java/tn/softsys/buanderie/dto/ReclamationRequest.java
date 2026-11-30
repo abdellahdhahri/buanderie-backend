@@ -16,4 +16,6 @@ public class ReclamationRequest {
 
     private String description;
     private TypeReclamation type;
+
+    private String codeBarreEtagere;
 }

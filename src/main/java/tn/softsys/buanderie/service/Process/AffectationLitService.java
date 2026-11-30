@@ -108,7 +108,7 @@ public class AffectationLitService {
                 .etatAvant(EtatLinge.LIVRE)
                 .etatApres(EtatLinge.LIVRE)
                 .personnelId(agent.getId())
-                .typeOperation(TypeOperation.LIVRAISON)
+                .typeOperation(TypeOperation.DISTRIBUTION)
                 .dateOperation(LocalDateTime.now())
                 .observations("Affecté lit=" + litId + " chambre=" + chambreId)
                 .build());

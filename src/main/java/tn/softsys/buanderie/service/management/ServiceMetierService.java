@@ -73,6 +73,8 @@ public class ServiceMetierService {
                 .description(service.getDescription())
                 .responsable(service.getResponsable())
                 .typeService(service.getTypeService())
+                .source(service.getSource() != null ? service.getSource().name() : null)
+                .idExterne(service.getIdExterne())
                 .build();
     }
 

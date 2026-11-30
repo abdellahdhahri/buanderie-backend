@@ -36,6 +36,23 @@ public class DashboardController {
         return ResponseEntity.ok(service.getAlertes());
     }
 
+    /** Linges manquants. Filtres : serviceId, q. */
+    @GetMapping("/linges-manquants")
+    public ResponseEntity<Map<String, Object>> getLingesManquants(
+            @RequestParam(required = false) Long serviceId,
+            @RequestParam(required = false) String q) {
+        return ResponseEntity.ok(service.getLingesManquants(serviceId, q));
+    }
+
+    /** Linges en réclamation (trou, déchiré…) avec leur étagère hors service. Filtres : type, categorie, q. */
+    @GetMapping("/linges-reclames")
+    public ResponseEntity<Map<String, Object>> getLingesReclames(
+            @RequestParam(required = false) tn.softsys.buanderie.entity.enums.TypeReclamation type,
+            @RequestParam(required = false) tn.softsys.buanderie.entity.enums.CategLinge categorie,
+            @RequestParam(required = false) String q) {
+        return ResponseEntity.ok(service.getLingesReclames(type, categorie, q));
+    }
+
     @GetMapping("/distribution")
     public ResponseEntity<Map<String, Object>> getDistribution() {
         return ResponseEntity.ok(service.getDistribution());

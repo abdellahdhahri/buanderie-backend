@@ -33,6 +33,7 @@ public class LingeController {
     private final CollecteServiceService collecteService;
     private final IntegrationService integrationService;
     private final CubixLingeImportService cubixLingeImportService;
+    private final tn.softsys.buanderie.service.management.InitialisationLingeService initialisationLingeService;
 
 
     // @PreAuthorize("hasAuthority('LIG1305')")
@@ -58,8 +59,9 @@ public class LingeController {
             @RequestParam(required = false) String categorie,
             @RequestParam(required = false) String etat,
             @RequestParam(required = false) Long serviceId,
-            @RequestParam(required = false) String search) {
-        return lingeService.getLingesPaged(page, size, categorie, etat, serviceId, search);
+            @RequestParam(required = false) String search,
+            @RequestParam(defaultValue = "false") boolean nonInitialises) {
+        return lingeService.getLingesPaged(page, size, categorie, etat, serviceId, search, nonInitialises);
     }
     @GetMapping("/categories")
     public List<String> categories() {
@@ -95,6 +97,13 @@ public class LingeController {
         }
         return lingeService.creer(linge);
     }
+    @Operation(summary = "Initialiser des linges après import (état, emplacement, lit/chambre) - simulation possible")
+    @PostMapping("/initialiser")
+    public ResponseEntity<java.util.Map<String, Object>> initialiser(
+            @RequestBody tn.softsys.buanderie.dto.Linge.InitialisationLingesRequest req) {
+        return ResponseEntity.ok(initialisationLingeService.initialiser(req));
+    }
+
     @PatchMapping("/{id}/etat")
     public Linge changerEtat(@PathVariable Long id, @RequestBody ChangerEtatRequest req) {
         return lingeService.changerEtat(id, req.getEtat(), req.getMatriculeAgent(), req.getObservations());

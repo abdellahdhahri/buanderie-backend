@@ -272,9 +272,11 @@ public class ParcoursService {
         }
 
         for (CodeEtape code : CodeEtape.values()) {
-            if (graphe.estActive(code) && !mene(code, CodeEtape.DISTRIBUTION, graphe, new HashSet<>())) {
+            if (graphe.estActive(code)
+                    && !mene(code, CodeEtape.DISTRIBUTION, graphe, new HashSet<>())
+                    && !mene(code, CodeEtape.LIVRAISON, graphe, new HashSet<>())) {
                 throw new BusinessException("Parcours incohérent : l'étape « " + code.getNom()
-                        + " » ne mène plus à la distribution.");
+                        + " » ne mène plus à la livraison ni à la distribution.");
             }
         }
     }

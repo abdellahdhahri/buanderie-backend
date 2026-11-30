@@ -22,6 +22,8 @@ public class ServiceDTO {
     private String reference;
     private String source;
     private Boolean actif;
+    /** Identifiant dans CUBIX (service importé), null pour un service interne. */
+    private String idExterne;
 
     public ServiceDTO(ServiceEntity s) {
         this.id = s.getId();
@@ -34,5 +36,6 @@ public class ServiceDTO {
         this.reference = s.getReference();
         this.source = s.getSource() != null ? s.getSource().name() : null;
         this.actif = s.getActif();
+        this.idExterne = s.getIdExterne();
     }
 }
