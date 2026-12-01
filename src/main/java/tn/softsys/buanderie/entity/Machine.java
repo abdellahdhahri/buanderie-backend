@@ -87,8 +87,7 @@ public class Machine {
     @Column(name = "date_test_vide")
     private LocalDateTime dateTestVide;
 
-    @Column(name = "personnel_nom", length = 150)
-    private String personnelNom;
+
 
     @Column(name = "nombre_cycles")
     private Integer nombreCycles;
@@ -104,6 +103,16 @@ public class Machine {
 
     @Column(name = "date_synchro")
     private LocalDateTime dateSynchro;
+
+    /** Agent qui a importé cet élément depuis CUBIX. */
+    @Column(name = "personnel_id")
+    private Long personnelId;
+
+    @Column(name = "personnel_nom", length = 150)
+    private String personnelNom;
+
+    @Column(name = "date_import")
+    private LocalDateTime dateImport;
 
     @PrePersist
     public void prePersist() {

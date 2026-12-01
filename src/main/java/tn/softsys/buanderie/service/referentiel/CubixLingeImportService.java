@@ -20,7 +20,12 @@ import tn.softsys.buanderie.entity.enums.TypeAuthentification;
 import tn.softsys.buanderie.entity.enums.TypeConnecteur;
 import tn.softsys.buanderie.exception.BusinessException;
 
-
+/**
+ * Import des linges « à la CUBIX » : Importables, puis ImporterLinges (catégorie 12 + ligne Linge),
+ * puis relecture de Linges pour les enregistrer ici. L'état du linge reste géré par notre application :
+ * la synchronisation ne le modifie jamais.
+ * Disponible uniquement en mode EXTERNE avec le connecteur CUBIX et l'authentification CUBIX.
+ */
 @Service
 @RequiredArgsConstructor
 public class CubixLingeImportService {
@@ -31,13 +36,15 @@ public class CubixLingeImportService {
     private final ConnecteurRest connecteur;
     private final CubixMachineImportService importables;
     private final SynchronisationLingesService synchronisationLinges;
+    private final CategLingeResolver categLingeResolver;
+    private final ImportateurResolver importateurResolver;
 
     /** Immobilisations importables (les mêmes que pour les machines : Categorie = 0). */
     public JsonNode importables(String q, int page, int pageSize) {
         return importables.importables(q, page, pageSize);
     }
 
-    public Map<String, Object> importer(List<Long> ids) {
+    public Map<String, Object> importer(List<Long> ids, Long personnelId, String personnelNom) {
         ConfigurationIntegration config = exigerModeCubix();
 
         if (ids == null || ids.isEmpty()) {
@@ -69,7 +76,9 @@ public class CubixLingeImportService {
         resultat.put("importes", importes);
         resultat.put("ignores", ignores);
 
-        JournalSynchronisation journal = synchronisationLinges.synchroniser("IMPORT_CUBIX");
+        var importateur = importateurResolver.resoudre(personnelId, personnelNom);
+
+        JournalSynchronisation journal = synchronisationLinges.synchroniser("IMPORT_CUBIX", importateur.id(), importateur.nom());
         resultat.put("synchronisation", journal.getStatut());
         resultat.put("message", journal.getMessage());
         return resultat;

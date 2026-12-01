@@ -44,6 +44,7 @@ public class LingeService {
     private final ServiceRepository serviceRepository;
     private final LitRepository litRepository;
     private final PersonnelRepository personnelRepository;
+    private final CouleurLingeService couleurService;
 
     public Page<LingeDTO> getLingesPaged(
             int page,
@@ -52,19 +53,6 @@ public class LingeService {
             String etatStr,
             Long serviceId,
             String search
-    ) {
-        return getLingesPaged(page, size, categorie, etatStr, serviceId, search, false);
-    }
-
-    /** nonInitialises = true : seulement les linges sans ligne d'historique « Initialisation ». */
-    public Page<LingeDTO> getLingesPaged(
-            int page,
-            int size,
-            String categorie,
-            String etatStr,
-            Long serviceId,
-            String search,
-            boolean nonInitialises
     ) {
 
         Pageable pageable = PageRequest.of(
@@ -136,17 +124,6 @@ public class LingeService {
                                 designationPred
                         )
                 );
-            }
-
-            if (nonInitialises) {
-                jakarta.persistence.criteria.Subquery<Long> sq = query.subquery(Long.class);
-                jakarta.persistence.criteria.Root<tn.softsys.buanderie.entity.HistoriqueLinge> h =
-                        sq.from(tn.softsys.buanderie.entity.HistoriqueLinge.class);
-                sq.select(h.get("id")).where(
-                        cb.equal(h.get("linge"), root),
-                        cb.equal(h.get("typeOperation"), tn.softsys.buanderie.entity.enums.TypeOperation.CHANGEMENT_ETAT_LINGE),
-                        cb.like(h.get("observations"), "Initialisation%"));
-                predicates.add(cb.not(cb.exists(sq)));
             }
 
             return cb.and(
@@ -221,6 +198,7 @@ public class LingeService {
         return toDTO(savedLinge);
     }
 
+    // Dans LingeService.java
     @Transactional
     public Linge creer(LingeDTO dto) {
         if (lingeRepository.existsByCodeBarre(dto.getCodebarre())) {
@@ -313,7 +291,6 @@ public class LingeService {
                                 ? linge.getCategorie().name()
                                 : null
                 )
-                .designation(linge.getDesignation())
                 .groupeLavage(linge.getGroupeLavage() != null ? linge.getGroupeLavage().name() : null)
                 .chambre_id(linge.getChambreId())
                 .poids(linge.getPoids())
@@ -334,6 +311,13 @@ public class LingeService {
 
                 .porteurId(linge.getPorteurId())
                 .porteurNom(linge.getPorteurNom())
+                .couleurId(linge.getCouleurId())
+                .couleurNom(couleurService.nom(linge.getCouleurId()))
+                .couleurHex(linge.getCouleurId() == null || couleurService.parId(linge.getCouleurId()) == null
+                        ? null : couleurService.parId(linge.getCouleurId()).getHex())
+                .personnelId(linge.getPersonnelId())
+                .personnelNom(linge.getPersonnelNom())
+                .dateImport(linge.getDateImport())
 
                 .durevie(linge.getDureVie())
 

@@ -51,6 +51,10 @@ public class SynchronisationLingesService {
 
     private final Object verrou = new Object();
 
+    /** Importateur de la synchronisation en cours (protégé par le verrou). */
+    private Long importeurId;
+    private String importeurNom;
+
     public SynchronisationLingesService(
             IntegrationService integrationService,
             ConnecteurRest connecteur,
@@ -76,7 +80,14 @@ public class SynchronisationLingesService {
     }
 
     public JournalSynchronisation synchroniser(String declencheur) {
+        return synchroniser(declencheur, null, null);
+    }
+
+    /** Les linges créés pendant cette exécution sont attribués à l'agent qui a lancé l'import. */
+    public JournalSynchronisation synchroniser(String declencheur, Long personnelId, String personnelNom) {
         synchronized (verrou) {
+            this.importeurId = personnelId;
+            this.importeurNom = personnelNom;
             if (!integrationService.estImporte(Referentiel.LINGE)) {
                 throw new BusinessException("Les linges sont gérés en interne : rien à synchroniser.");
             }
@@ -127,7 +138,7 @@ public class SynchronisationLingesService {
                         .append(crees).append(" créés, ")
                         .append(misAJour).append(" mis à jour");
                 if (ignores > 0) {
-                    message.append(", ").append(ignores).append(" ignorés (code-barres manquant ou déjà utilisé)");
+                    message.append(", ").append(ignores).append(" ignorés (code-barres manquant ou déjà utilisé, ou article non-linge)");
                 }
                 if (absents > 0) {
                     message.append(", ").append(absents).append(" absents de la source (conservés)");
@@ -252,9 +263,12 @@ public class SynchronisationLingesService {
                     continue;
                 }
 
-                CategLinge categorie = d.categorie != null
-                        ? d.categorie
-                        : categLingeResolver.resoudre(d.designation);
+                CategLinge categorie;
+                if (d.categorie != null) {
+                    categorie = d.categorie;
+                } else {
+                    categorie = categLingeResolver.resoudre(d.designation);
+                }
 
                 aSauver.add(Linge.builder()
                         .source(SourceDonnee.EXTERNE)
@@ -267,6 +281,9 @@ public class SynchronisationLingesService {
                                 .depuisDesignation(d.designation))
                         .serviceId(d.serviceId)
                         .dateSynchro(maintenant)
+                        .personnelId(importeurId)
+                        .personnelNom(importeurNom)
+                        .dateImport(importeurNom != null || importeurId != null ? maintenant : null)
                         .build());
                 codesPris.put(d.codeBarre, -1L);
                 crees++;

@@ -25,6 +25,7 @@ public interface LingeRepository extends JpaRepository<Linge, Long>, JpaSpecific
     boolean         existsByCodeBarre(String codeBarre);
     List<Linge>     findByBac_Code(String code);
     Linge           findByRfidTag(String tag);
+    long            countByCouleurId(Long couleurId);
     boolean         existsByRfidTag(String codeRfid);
     List<Linge>     findByRfidTagIn(List<String> rfidTags);
     List<Linge> findByEmplacement_Id(Long arsenalId);

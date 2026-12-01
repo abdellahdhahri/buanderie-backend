@@ -298,6 +298,26 @@ public class EtagereService {
                 .build());
     }
 
+    /**
+     * Range un linge en réclamation (hors service) sur une étagère « hors service ».
+     * codeBarreEtagere absent = première étagère hors service disponible.
+     */
+    @Transactional
+    public Map<String, Object> rangerHorsServiceParCodes(String codeOuTag, String codeBarreEtagere, String matriculeAgent) {
+        Personnel agent = matriculeAgent == null || matriculeAgent.isBlank() ? null : personnelRepository.findByCodeBarre(matriculeAgent);
+        Linge l = lingeRepository.findByCodeBarre(codeOuTag).orElse(null);
+        if (l == null) l = lingeRepository.findByRfidTag(codeOuTag);
+        if (l == null) throw new ResourceNotFoundException("Linge", "codeBarre/rfidTag", codeOuTag);
+        if (l.getEtat() != EtatLinge.HORS_SERVICE) {
+            throw new BusinessException("Seul un linge hors service peut être rangé sur une étagère hors service (état actuel : " + l.getEtat() + ").");
+        }
+        Etagere cible = rangerPanne(l, codeBarreEtagere, agent != null ? agent.getId() : null);
+        if (cible == null) {
+            throw new BusinessException("Aucune étagère hors service disponible : créez ou libérez une étagère « hors service ».");
+        }
+        return localiser(l.getCodeBarre());
+    }
+
     /** Retire un linge de son étagère (sans changer son état). */
     @Transactional
     public Map<String, Object> retirer(String codeOuTag) {

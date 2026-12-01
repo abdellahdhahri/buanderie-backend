@@ -64,6 +64,20 @@ public class Linge {
 
     private LocalDateTime dateSynchro;
 
+    /** Couleur (palette paramétrable) utilisée pour le tri. */
+    @Column(name = "couleur_id")
+    private Long couleurId;
+
+    /** Agent qui a importé cette immobilisation comme linge (mode CUBIX). */
+    @Column(name = "personnel_id")
+    private Long personnelId;
+
+    @Column(name = "personnel_nom", length = 150)
+    private String personnelNom;
+
+    @Column(name = "date_import")
+    private LocalDateTime dateImport;
+
 
     @Column(length = 255)
     private String designation;

@@ -8,7 +8,6 @@ public class LingeDTO {
 
     private Long id;
     private String categorie;
-    private String designation;
     private String groupeLavage;
     private Long chambre_id;
     private Double poids;
@@ -26,4 +25,10 @@ public class LingeDTO {
     private String bacCode;
     private Long porteurId;
     private String porteurNom;
+    private Long couleurId;
+    private String couleurNom;
+    private String couleurHex;
+    private Long personnelId;
+    private String personnelNom;
+    private java.time.LocalDateTime dateImport;
 }

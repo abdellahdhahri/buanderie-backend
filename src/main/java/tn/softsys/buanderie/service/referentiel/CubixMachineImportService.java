@@ -25,11 +25,7 @@ import tn.softsys.buanderie.entity.enums.TypeConnecteur;
 import tn.softsys.buanderie.entity.enums.TypeMachine;
 import tn.softsys.buanderie.exception.BusinessException;
 
-/**
- * Import des machines « à la CUBIX » : on liste les immobilisations importables, on choisit laveur ou séchoir,
- * CUBIX les classe (table Autoclave), puis on relit les machines pour les enregistrer ici.
- * Disponible uniquement en mode EXTERNE avec le connecteur CUBIX ; les autres modes ne passent jamais par ici.
- */
+
 @Service
 @RequiredArgsConstructor
 public class CubixMachineImportService {
@@ -39,6 +35,7 @@ public class CubixMachineImportService {
     private final IntegrationService integrationService;
     private final ConnecteurRest connecteur;
     private final SynchronisationMachinesService synchronisationMachines;
+    private final ImportateurResolver importateurResolver;
 
     /** Immobilisations importables (Categorie = 0, famille Linge). */
     public JsonNode importables(String q, int page, int pageSize) {
@@ -53,7 +50,7 @@ public class CubixMachineImportService {
     }
 
     /** Importe la sélection dans CUBIX puis relit les machines pour les enregistrer localement. */
-    public Map<String, Object> importer(List<MachineImportRequest> demandes) {
+    public Map<String, Object> importer(List<MachineImportRequest> demandes, Long personnelId, String personnelNom) {
         ConfigurationIntegration config = exigerModeCubix();
 
         if (demandes == null || demandes.isEmpty()) {
@@ -90,7 +87,8 @@ public class CubixMachineImportService {
         resultat.put("ignores", ignores);
 
         // Toujours relire les machines de CUBIX : une machine déjà importée (deja_importe) doit aussi arriver ici.
-        JournalSynchronisation journal = synchronisationMachines.synchroniser("IMPORT_CUBIX");
+        var importateur = importateurResolver.resoudre(personnelId, personnelNom);
+        JournalSynchronisation journal = synchronisationMachines.synchroniser("IMPORT_CUBIX", importateur.id(), importateur.nom());
         resultat.put("synchronisation", journal.getStatut());
         resultat.put("message", journal.getMessage());
         return resultat;

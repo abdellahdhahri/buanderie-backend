@@ -20,7 +20,10 @@ import tn.softsys.buanderie.entity.enums.TypeAuthentification;
 import tn.softsys.buanderie.entity.enums.TypeConnecteur;
 import tn.softsys.buanderie.exception.BusinessException;
 
-
+/**
+ * Import des bacs « à la CUBIX » : Importables, puis ImporterBacs (catégorie 15 + ligne Linge_Bac), puis relecture de Bacs.
+ * Mode EXTERNE, connecteur CUBIX, authentification CUBIX uniquement.
+ */
 @Service
 @RequiredArgsConstructor
 public class CubixBacImportService {
@@ -31,12 +34,13 @@ public class CubixBacImportService {
     private final ConnecteurRest connecteur;
     private final CubixMachineImportService importables;
     private final SynchronisationBacsService synchronisationBacs;
+    private final ImportateurResolver importateurResolver;
 
     public JsonNode importables(String q, int page, int pageSize) {
         return importables.importables(q, page, pageSize);
     }
 
-    public Map<String, Object> importer(List<Long> ids) {
+    public Map<String, Object> importer(List<Long> ids, Long personnelId, String personnelNom) {
         ConfigurationIntegration config = exigerModeCubix();
 
         if (ids == null || ids.isEmpty()) {
@@ -68,7 +72,8 @@ public class CubixBacImportService {
         resultat.put("importes", importes);
         resultat.put("ignores", ignores);
 
-        JournalSynchronisation journal = synchronisationBacs.synchroniser("IMPORT_CUBIX");
+        var importateur = importateurResolver.resoudre(personnelId, personnelNom);
+        JournalSynchronisation journal = synchronisationBacs.synchroniser("IMPORT_CUBIX", importateur.id(), importateur.nom());
         resultat.put("synchronisation", journal.getStatut());
         resultat.put("message", journal.getMessage());
         return resultat;

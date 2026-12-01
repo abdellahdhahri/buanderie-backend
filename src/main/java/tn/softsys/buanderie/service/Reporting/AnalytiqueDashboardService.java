@@ -37,6 +37,9 @@ public class AnalytiqueDashboardService {
     private final ProfilExploitationService profilExploitationService;
     private final ReclamationRepository reclamationRepo;
     private final EtagereRepository etagereRepo;
+    private final CycleLavageProduitRepository cycleProduitRepo;
+    private final ProduitNettoyageRepository produitRepo;
+    private final PersonnelRepository personnelRepo;
 
     private static final int    SEUIL_CRITIQUE  = 3;
     private static final int    SEUIL_ATTENTION = 8;
@@ -60,6 +63,8 @@ public class AnalytiqueDashboardService {
         result.put("activiteAgents",    buildAgents(debut));
         result.put("lingesManquants",   getLingesManquants(null, null));
         result.put("lingesReclames",    getLingesReclames(null, null, null));
+        result.put("frequenceProduits", getFrequenceProduits(30));
+        result.put("agentsActifs",      getAgentsActifs(1, 30));
         return result;
     }
 
@@ -659,5 +664,106 @@ public class AnalytiqueDashboardService {
         if (serviceId == null) return null;
         return serviceRepository.findById(serviceId)
                 .map(tn.softsys.buanderie.entity.ServiceEntity::getNom).orElse(null);
+    }
+
+    // ───────────── Fréquence d'utilisation des produits ─────────────
+
+    /** Utilisation de chaque produit de lavage sur les N derniers jours (produits jamais utilisés inclus). */
+    public Map<String, Object> getFrequenceProduits(int jours) {
+        int periode = Math.max(1, jours);
+        LocalDateTime debut = LocalDate.now().minusDays(periode - 1L).atStartOfDay();
+
+        long totalCycles = cycleLavageRepo.findAll().stream()
+                .filter(c -> c.getDateDebut() != null && !c.getDateDebut().isBefore(debut))
+                .count();
+
+        Map<Long, Long> compteurs = new HashMap<>();
+        Map<Long, LocalDateTime> dernieres = new HashMap<>();
+        for (var cp : cycleProduitRepo.findAll()) {
+            var cycle = cp.getCycleLavage();
+            if (cycle == null || cycle.getDateDebut() == null || cycle.getDateDebut().isBefore(debut)) continue;
+            Long pid = cp.getProduit().getId();
+            compteurs.merge(pid, 1L, Long::sum);
+            dernieres.merge(pid, cycle.getDateDebut(), (a, b) -> a.isAfter(b) ? a : b);
+        }
+
+        List<Map<String, Object>> lignes = new ArrayList<>();
+        for (var p : produitRepo.findAll()) {
+            long n = compteurs.getOrDefault(p.getId(), 0L);
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("produitId", p.getId());
+            m.put("designation", p.getDesignation());
+            m.put("actif", p.isActif());
+            m.put("nbCycles", n);
+            m.put("pourcentageCycles", totalCycles == 0 ? 0.0 : round((double) n / totalCycles * 100));
+            m.put("derniereUtilisation", dernieres.get(p.getId()));
+            lignes.add(m);
+        }
+        lignes.sort((a, b) -> Long.compare((Long) b.get("nbCycles"), (Long) a.get("nbCycles")));
+
+        long inutilises = lignes.stream().filter(m -> (Long) m.get("nbCycles") == 0 && Boolean.TRUE.equals(m.get("actif"))).count();
+
+        Map<String, Object> rep = new LinkedHashMap<>();
+        rep.put("jours", periode);
+        rep.put("totalCycles", totalCycles);
+        rep.put("nbProduitsInutilises", inutilises);
+        rep.put("produits", lignes);
+        return rep;
+    }
+
+    // ───────────── Agents actifs ─────────────
+
+    /**
+     * Agents ayant au moins une opération sur les N derniers jours (1 = aujourd'hui).
+     * « actifMaintenant » : dernière opération il y a moins de minutesActif minutes.
+     */
+    public Map<String, Object> getAgentsActifs(int jours, int minutesActif) {
+        int periode = Math.max(1, jours);
+        LocalDateTime debut = LocalDate.now().minusDays(periode - 1L).atStartOfDay();
+        LocalDateTime seuilActif = LocalDateTime.now().minusMinutes(Math.max(1, minutesActif));
+
+        Map<Long, Map<String, Long>> parOperation = new LinkedHashMap<>();
+        Map<Long, Long> totaux = new HashMap<>();
+        Map<Long, LocalDateTime> dernieres = new HashMap<>();
+        for (Object[] row : historiqueRepo.activiteParAgentEtOperation(debut)) {
+            Long pid = ((Number) row[0]).longValue();
+            String type = row[1] != null ? row[1].toString() : "AUTRE";
+            long n = ((Number) row[2]).longValue();
+            LocalDateTime date = (LocalDateTime) row[3];
+            parOperation.computeIfAbsent(pid, k -> new TreeMap<>()).merge(type, n, Long::sum);
+            totaux.merge(pid, n, Long::sum);
+            if (date != null) dernieres.merge(pid, date, (a, b) -> a.isAfter(b) ? a : b);
+        }
+
+        Map<Long, tn.softsys.buanderie.entity.Personnel> personnes = personnelRepo.findAllById(totaux.keySet()).stream()
+                .collect(Collectors.toMap(tn.softsys.buanderie.entity.Personnel::getId, p -> p));
+
+        List<Map<String, Object>> agents = new ArrayList<>();
+        long actifsMaintenant = 0;
+        for (Long pid : totaux.keySet()) {
+            var p = personnes.get(pid);
+            LocalDateTime derniere = dernieres.get(pid);
+            boolean maintenant = derniere != null && derniere.isAfter(seuilActif);
+            if (maintenant) actifsMaintenant++;
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("personnelId", pid);
+            m.put("nomComplet", p == null ? "Agent " + pid
+                    : ((p.getNom() == null ? "" : p.getNom()) + " " + (p.getPrenom() == null ? "" : p.getPrenom())).trim());
+            m.put("matricule", p != null ? p.getMatricule() : null);
+            m.put("nbOperations", totaux.get(pid));
+            m.put("derniereOperation", derniere);
+            m.put("actifMaintenant", maintenant);
+            m.put("parOperation", parOperation.get(pid));
+            agents.add(m);
+        }
+        agents.sort((a, b) -> Long.compare((Long) b.get("nbOperations"), (Long) a.get("nbOperations")));
+
+        Map<String, Object> rep = new LinkedHashMap<>();
+        rep.put("jours", periode);
+        rep.put("minutesActif", Math.max(1, minutesActif));
+        rep.put("nbAgentsActifs", agents.size());
+        rep.put("nbActifsMaintenant", actifsMaintenant);
+        rep.put("agents", agents);
+        return rep;
     }
 }

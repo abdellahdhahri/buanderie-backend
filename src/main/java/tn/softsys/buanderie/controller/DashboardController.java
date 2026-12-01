@@ -53,6 +53,19 @@ public class DashboardController {
         return ResponseEntity.ok(service.getLingesReclames(type, categorie, q));
     }
 
+    @GetMapping("/produits-frequence")
+    public ResponseEntity<Map<String, Object>> getFrequenceProduits(
+            @RequestParam(defaultValue = "30") int jours) {
+        return ResponseEntity.ok(service.getFrequenceProduits(jours));
+    }
+
+    @GetMapping("/agents-actifs")
+    public ResponseEntity<Map<String, Object>> getAgentsActifs(
+            @RequestParam(defaultValue = "1") int jours,
+            @RequestParam(defaultValue = "30") int minutesActif) {
+        return ResponseEntity.ok(service.getAgentsActifs(jours, minutesActif));
+    }
+
     @GetMapping("/distribution")
     public ResponseEntity<Map<String, Object>> getDistribution() {
         return ResponseEntity.ok(service.getDistribution());

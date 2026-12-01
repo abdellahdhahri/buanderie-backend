@@ -39,6 +39,16 @@ public interface HistoriqueLingeRepository extends JpaRepository<HistoriqueLinge
     List<Object[]> activiteAgentsAujourdhui(
             @Param("debutJour") LocalDateTime debutJour);
 
+    /** Activité par agent et par type d'opération sur une période : [personnelId, typeOperation, nombre, dernière opération]. */
+    @Query("""
+    SELECT h.personnelId, h.typeOperation, COUNT(h), MAX(h.dateOperation)
+    FROM HistoriqueLinge h
+    WHERE h.dateOperation >= :debut
+      AND h.personnelId IS NOT NULL
+    GROUP BY h.personnelId, h.typeOperation
+""")
+    List<Object[]> activiteParAgentEtOperation(@Param("debut") LocalDateTime debut);
+
     // ── Linges bloqués
     // Récupère tous les historiques antérieurs au seuil
     // dont l'état final est encore en cours de traitement.

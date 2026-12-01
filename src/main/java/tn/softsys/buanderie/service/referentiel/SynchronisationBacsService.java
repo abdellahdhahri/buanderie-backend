@@ -51,6 +51,10 @@ public class SynchronisationBacsService {
 
     private final Object verrou = new Object();
 
+    /** Importateur de la synchronisation en cours (protégé par le verrou). */
+    private Long importeurId;
+    private String importeurNom;
+
     public SynchronisationBacsService(
             IntegrationService integrationService,
             ConnecteurRest connecteur,
@@ -72,7 +76,13 @@ public class SynchronisationBacsService {
     }
 
     public JournalSynchronisation synchroniser(String declencheur) {
+        return synchroniser(declencheur, null, null);
+    }
+
+    public JournalSynchronisation synchroniser(String declencheur, Long personnelId, String personnelNom) {
         synchronized (verrou) {
+            this.importeurId = personnelId;
+            this.importeurNom = personnelNom;
             if (!integrationService.estImporte(Referentiel.BAC)) {
                 throw new BusinessException("Les bacs sont gérés en interne : rien à synchroniser.");
             }
@@ -195,6 +205,9 @@ public class SynchronisationBacsService {
                         .usage(UsageBac.TRI)
                         .etat(EtatBac.VIDE)
                         .dateSynchro(maintenant)
+                        .personnelId(importeurId)
+                        .personnelNom(importeurNom)
+                        .dateImport(importeurId != null || importeurNom != null ? maintenant : null)
                         .build());
                 if (d.code != null) {
                     codesPris.put(d.code, sauve.getId());

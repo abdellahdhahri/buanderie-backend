@@ -41,6 +41,7 @@ public class TriService {
     private final HistoriqueLingeRepository historiqueLingeRepository;
     private final PersonnelRepository personnelRepository;
     private final ParcoursService parcoursService;
+    private final tn.softsys.buanderie.service.management.CouleurLingeService couleurService;
 
     @Transactional
     public BacDTO affecterAuBac(AffectationBacRequest request) {
@@ -84,8 +85,26 @@ public class TriService {
             }
             bac.setGroupeLavage(groupeBac);
         }
-        if (bac.getTypeCollecte() != linge.getTypeCollecte()) {
+        if (!typeCompatible(bac, linge)) {
             throw new BusinessException("Le type de collecte ne correspond pas.");
+        }
+
+        // Tri par couleur (réglage : OFF / AVERTIR / STRICT) — un linge sans couleur n'est jamais bloqué
+        String avertissement = null;
+        var modeCouleur = couleurService.getModeTri();
+        if (modeCouleur != tn.softsys.buanderie.entity.enums.ModeTriCouleur.OFF) {
+            if (bac.getEtat() == EtatBac.VIDE) {
+                bac.setCouleurId(linge.getCouleurId());
+            } else if (!couleurService.compatibles(bac.getCouleurId(), linge.getCouleurId())) {
+                String msg = "Ce bac contient du linge " + couleurService.nom(bac.getCouleurId())
+                        + " : ce linge est " + couleurService.nom(linge.getCouleurId()) + ".";
+                if (modeCouleur == tn.softsys.buanderie.entity.enums.ModeTriCouleur.STRICT) {
+                    throw new BusinessException(msg + " Utilisez un autre bac.");
+                }
+                avertissement = msg;
+            } else if (bac.getCouleurId() == null && linge.getCouleurId() != null) {
+                bac.setCouleurId(linge.getCouleurId());
+            }
         }
 
         double poidsLinge = linge.getPoids() == null ? 0 : linge.getPoids();
@@ -110,7 +129,9 @@ public class TriService {
                         .observations("Affectation au bac de tri " + bac.getCode())
                         .build());
 
-        return versDto(bac);
+        BacDTO dto = versDto(bac);
+        dto.setAvertissement(avertissement);
+        return dto;
     }
 
     @Transactional(readOnly = true)
@@ -125,34 +146,24 @@ public class TriService {
         }
 
         GroupeLavage groupeLinge = groupeDuLinge(linge);
-        List<Bac> compatibles = bacRepository.findByUsage(UsageBac.TRI).stream()
-                .filter(b -> b.getTypeCollecte() == linge.getTypeCollecte())
-                .toList();
-
-        // 1. On remplit d'abord le bac déjà ouvert du même groupe de lavage (s'il n'est pas plein) :
-        //    le plus rempli en premier, pour fermer les bacs au plus vite.
-        List<BacDTO> ouverts = compatibles.stream()
-                .filter(b -> b.getEtat() == EtatBac.EN_TRI && groupeDuBac(b) == groupeLinge)
-                .filter(b -> !estPlein(b))
-                .sorted(Comparator.comparing((Bac b) -> b.getPoids() == null ? 0.0 : b.getPoids()).reversed())
-                .map(this::versDto)
-                .toList();
-        if (!ouverts.isEmpty()) {
-            return ouverts;
-        }
-
-        // 2. Aucun bac ouvert compatible : on propose les bacs vides.
-        return compatibles.stream()
-                .filter(b -> b.getEtat() == EtatBac.VIDE)
+        return bacRepository.findByUsage(UsageBac.TRI).stream()
+                .filter(b -> typeCompatible(b, linge))
+                .filter(b -> b.getEtat() == EtatBac.VIDE
+                        || couleurService.getModeTri() != tn.softsys.buanderie.entity.enums.ModeTriCouleur.STRICT
+                        || couleurService.compatibles(b.getCouleurId(), linge.getCouleurId()))
+                .filter(b -> b.getEtat() == EtatBac.VIDE
+                        || (b.getEtat() == EtatBac.EN_TRI && groupeDuBac(b) == groupeLinge))
+                .sorted(Comparator
+                        .comparing((Bac b) -> b.getEtat() == EtatBac.VIDE ? 1 : 0)
+                        .thenComparing(b -> b.getPoids() == null ? 0.0 : b.getPoids()))
                 .map(this::versDto)
                 .toList();
     }
 
-    /** Bac plein : sa capacité maximale (en nombre de linges) est atteinte. Sans capacité, jamais plein. */
-    private boolean estPlein(Bac bac) {
-        Double capacite = bac.getCapacite_max();
-        return capacite != null && capacite > 0
-                && lingeRepository.findByBacId(bac.getId()).size() >= capacite;
+    /** Type de collecte contrôlé seulement si le bac et le linge en ont un (linges/bacs CUBIX : null). */
+    private boolean typeCompatible(Bac bac, Linge linge) {
+        return bac.getTypeCollecte() == null || linge.getTypeCollecte() == null
+                || bac.getTypeCollecte() == linge.getTypeCollecte();
     }
 
     private GroupeLavage groupeDuLinge(Linge linge) {
@@ -205,6 +216,11 @@ public class TriService {
     private BacDTO versDto(Bac bac) {
         BacDTO dto = BacDTO.from(bac);
         dto.setNombreLinges(lingeRepository.findByBacId(bac.getId()).size());
+        var couleur = couleurService.parId(bac.getCouleurId());
+        if (couleur != null) {
+            dto.setCouleurNom(couleur.getNom());
+            dto.setCouleurHex(couleur.getHex());
+        }
         return dto;
     }
 }

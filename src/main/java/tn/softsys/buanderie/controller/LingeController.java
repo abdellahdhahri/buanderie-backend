@@ -48,8 +48,10 @@ public class LingeController {
 
     /** Mode CUBIX : importe la sélection (liste d'ids d'immobilisation) puis relit les linges. */
     @PostMapping("/import")
-    public java.util.Map<String, Object> importerLinges(@RequestBody List<Long> ids) {
-        return cubixLingeImportService.importer(ids);
+    public java.util.Map<String, Object> importerLinges(@RequestBody List<Long> ids,
+                                                        @RequestParam(required = false) Long personnelId,
+                                                        @RequestParam(required = false) String personnelNom) {
+        return cubixLingeImportService.importer(ids, personnelId, personnelNom);
     }
 
     @GetMapping("/paged")
@@ -59,9 +61,8 @@ public class LingeController {
             @RequestParam(required = false) String categorie,
             @RequestParam(required = false) String etat,
             @RequestParam(required = false) Long serviceId,
-            @RequestParam(required = false) String search,
-            @RequestParam(defaultValue = "false") boolean nonInitialises) {
-        return lingeService.getLingesPaged(page, size, categorie, etat, serviceId, search, nonInitialises);
+            @RequestParam(required = false) String search) {
+        return lingeService.getLingesPaged(page, size, categorie, etat, serviceId, search);
     }
     @GetMapping("/categories")
     public List<String> categories() {

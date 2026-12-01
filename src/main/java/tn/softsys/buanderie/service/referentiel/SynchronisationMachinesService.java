@@ -47,6 +47,10 @@ public class SynchronisationMachinesService {
 
     private final Object verrou = new Object();
 
+    /** Importateur de la synchronisation en cours (protégé par le verrou). */
+    private Long importeurId;
+    private String importeurNom;
+
     public SynchronisationMachinesService(
             IntegrationService integrationService,
             ConnecteurRest connecteur,
@@ -70,7 +74,13 @@ public class SynchronisationMachinesService {
     }
 
     public JournalSynchronisation synchroniser(String declencheur) {
+        return synchroniser(declencheur, null, null);
+    }
+
+    public JournalSynchronisation synchroniser(String declencheur, Long personnelId, String personnelNom) {
         synchronized (verrou) {
+            this.importeurId = personnelId;
+            this.importeurNom = personnelNom;
             if (!integrationService.estImporte(Referentiel.MACHINE)) {
                 throw new BusinessException("Les machines sont gérées en interne : rien à synchroniser.");
             }
@@ -234,6 +244,9 @@ public class SynchronisationMachinesService {
                                 ? d.etatImmobilisation : EtatImmobilisation.DISPONIBLE)
                         .etatTechnique(etatTechniqueInitial(d.etatImmobilisation))
                         .dateSynchro(maintenant)
+                        .personnelId(importeurId)
+                        .personnelNom(importeurNom)
+                        .dateImport(importeurId != null || importeurNom != null ? maintenant : null)
                         .build());
 
                 if (code != null) {

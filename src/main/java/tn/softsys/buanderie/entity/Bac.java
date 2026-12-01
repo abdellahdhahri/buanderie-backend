@@ -104,6 +104,20 @@ public class Bac {
 
     @Column(name = "date_synchro")
     private LocalDateTime dateSynchro;
+
+    /** Couleur du bac de tri (celle du premier linge reçu). */
+    @Column(name = "couleur_id")
+    private Long couleurId;
+
+    /** Agent qui a importé cet élément depuis CUBIX. */
+    @Column(name = "personnel_id")
+    private Long personnelId;
+
+    @Column(name = "personnel_nom", length = 150)
+    private String personnelNom;
+
+    @Column(name = "date_import")
+    private LocalDateTime dateImport;
     @PrePersist
     public void prePersist() {
         if (this.code == null) {

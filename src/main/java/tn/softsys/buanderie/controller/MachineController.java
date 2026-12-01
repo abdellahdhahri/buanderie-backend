@@ -61,8 +61,10 @@ public class MachineController {
 
     /** Mode CUBIX : importe la sélection [{id, type: LAVEUR | SECHEUR}] puis relit les machines. */
     @PostMapping("/import")
-    public Map<String, Object> importerMachines(@RequestBody List<MachineImportRequest> demandes) {
-        return cubixMachineImportService.importer(demandes);
+    public Map<String, Object> importerMachines(@RequestBody List<MachineImportRequest> demandes,
+                                                @RequestParam(required = false) Long personnelId,
+                                                @RequestParam(required = false) String personnelNom) {
+        return cubixMachineImportService.importer(demandes, personnelId, personnelNom);
     }
 
     @GetMapping("/code/{code}")

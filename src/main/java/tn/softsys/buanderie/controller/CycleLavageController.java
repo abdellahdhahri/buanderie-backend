@@ -24,6 +24,7 @@ public class CycleLavageController {
     private final CycleLavageItemRepository cycleLavageItemRepository;
     private final CycleLavageRepository cycleRepo;
     private final tn.softsys.buanderie.service.management.ProduitNettoyageService produitService;
+    private final tn.softsys.buanderie.service.management.ProduitLavageControleService controleProduits;
     @GetMapping("/cycles")
     public ResponseEntity<List<CycleLavage>> getAllCycles() {
         return ResponseEntity.ok(cycleService.getAllCycles());
@@ -46,16 +47,17 @@ public class CycleLavageController {
     }
 
 
-    /** Lavage direct d'un bac infecté (désinfection), sans tri ni lot. */
+    /** Lavage direct d'un bac infecté (désinfection), sans tri ni lot. Produits : codes-barres scannés (codesProduits). */
     @PostMapping("/start-bac-infecte")
     public ResponseEntity<CycleLavage> startCycleBacInfecte(
             @RequestParam String codeMachine,
             @RequestParam String codeBac,
             @RequestParam String matriculeAgent,
             @RequestParam(required = false) Double poidsCharge,
+            @RequestParam(required = false) List<String> codesProduits,
             @RequestParam(required = false) List<Long> produitIds
     ) {
-        var produits = produitService.verifier(produitIds);
+        var produits = controleProduits.valider(codeBac, codesProduits, produitIds, true);
         CycleLavage cycle = cycleService.startCycleBacInfecte(
                 codeMachine,
                 codeBac,
@@ -66,6 +68,21 @@ public class CycleLavageController {
         return ResponseEntity.ok(cycle);
     }
 
+    /** Scan d'un produit avant le lavage : refusé s'il n'est pas autorisé pour ce bac. */
+    @GetMapping("/produit/scanner")
+    public ResponseEntity<Map<String, Object>> scannerProduit(
+            @RequestParam String codeBac,
+            @RequestParam String codeProduit,
+            @RequestParam(defaultValue = "false") boolean infecte
+    ) {
+        return ResponseEntity.ok(controleProduits.scanner(codeBac, codeProduit, infecte));
+    }
+
+    /** Produits autorisés pour ce bac (aide à l'écran). */
+    @GetMapping("/produits-autorises")
+    public ResponseEntity<Map<String, Object>> produitsAutorises(@RequestParam String codeBac) {
+        return ResponseEntity.ok(controleProduits.autorises(codeBac));
+    }
 
 
     @GetMapping("/scan-bac/{codeBac}")
@@ -73,16 +90,17 @@ public class CycleLavageController {
         return ResponseEntity.ok(cycleService.scanBac(codeBac));
     }
 
-    /** Lavage d'un bac de tri (circuit blanc). */
+    /** Lavage d'un bac de tri (circuit blanc). Produits : codes-barres scannés (codesProduits). */
     @PostMapping("/start-bac")
     public ResponseEntity<CycleLavage> startCycleBac(
             @RequestParam String codeMachine,
             @RequestParam String codeBac,
             @RequestParam String matriculeAgent,
             @RequestParam(required = false) Double poidsCharge,
+            @RequestParam(required = false) List<String> codesProduits,
             @RequestParam(required = false) List<Long> produitIds
     ) {
-        var produits = produitService.verifier(produitIds);
+        var produits = controleProduits.valider(codeBac, codesProduits, produitIds, false);
         CycleLavage cycle = cycleService.startCycleBac(codeMachine, codeBac, matriculeAgent, poidsCharge);
         produitService.associer(cycle, produits);
         return ResponseEntity.ok(cycle);
@@ -100,6 +118,8 @@ public class CycleLavageController {
             @RequestParam String codeBac,
             @RequestParam(required = false) Double poidsCharge
     ) {
+        // Le bac ajouté doit accepter les produits déjà utilisés par le cycle
+        controleProduits.verifierBacPourCycle(codeBac, produitService.produitsDuCycle(cycleId));
         return ResponseEntity.ok(cycleService.addBacToCycle(cycleId, codeBac, poidsCharge));
     }
 

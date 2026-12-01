@@ -69,6 +69,7 @@ public class ProduitNettoyageService {
         p.setDureeUtilisationApresOuverture(donnees.getDureeUtilisationApresOuverture());
         p.setTemperatureStockage(donnees.getTemperatureStockage());
         p.setTypeProduit(donnees.getTypeProduit());
+        p.setUtilisePour(donnees.getUtilisePour());
         p.setActif(donnees.isActif());
         return repository.save(p);
     }
@@ -123,8 +124,26 @@ public class ProduitNettoyageService {
             throw new BusinessException("La désignation du produit est obligatoire.");
         }
         p.setDesignation(p.getDesignation().trim());
+        p.setUtilisePour(normaliserUtilisePour(p.getUtilisePour()));
         if (p.getCodeBarre() != null && p.getCodeBarre().isBlank()) {
             p.setCodeBarre(null);
         }
+    }
+
+    /** « blanc, couleur » → « BLANC,COULEUR » ; refuse toute valeur hors INFECTE / BLANC / COULEUR. */
+    private String normaliserUtilisePour(String valeur) {
+        if (valeur == null || valeur.isBlank()) {
+            return null;
+        }
+        java.util.LinkedHashSet<String> criteres = new java.util.LinkedHashSet<>();
+        for (String c : valeur.split(",")) {
+            String v = c.trim().toUpperCase();
+            if (v.isEmpty()) continue;
+            if (!v.equals("INFECTE") && !v.equals("BLANC") && !v.equals("COULEUR")) {
+                throw new BusinessException("« Utilisé pour » : valeurs autorisées INFECTE, BLANC, COULEUR (reçu : " + c.trim() + ").");
+            }
+            criteres.add(v);
+        }
+        return criteres.isEmpty() ? null : String.join(",", criteres);
     }
 }

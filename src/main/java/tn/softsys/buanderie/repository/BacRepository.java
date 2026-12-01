@@ -20,7 +20,16 @@ public interface BacRepository extends JpaRepository<Bac, Long> {
     Optional<Bac> findByCode(String codeBac);
     //  List<Bac> findByService_Id(Long serviceId);
     boolean existsByReference(String reference);
-
+    long countByCouleurId(Long couleurId);
+    //  Optional<Bac> findByServiceAndTypebac(ServiceEntity service, TypeBac typebac);
+   /* Optional<Bac> findByService_NomAndTypebac(
+            String nomService,
+            TypeBac typebac
+    );*/
+   /* Optional<Bac> findByService_IdAndTypebac(
+            Long serviceId,
+            TypeBac typebac
+    );*/
     // Optional<Bac> findFirstByServiceAndTypebac(ServiceEntity service, TypeBac typebac);
     Optional<Bac> findByRfidTag(String rfidTag);
 }

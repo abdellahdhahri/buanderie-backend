@@ -85,6 +85,15 @@ public class EtagereController {
         return service.rangerParCodes(codeOuTag, codeBarreEtagere, matriculeAgent, forcer);
     }
 
+    /** Range un linge en réclamation (hors service) sur une étagère hors service. codeBarreEtagere absent = première disponible. */
+    @PostMapping("/ranger-hors-service")
+    public Map<String, Object> rangerHorsService(
+            @RequestParam String codeOuTag,
+            @RequestParam(required = false) String matriculeAgent,
+            @RequestParam(required = false) String codeBarreEtagere) {
+        return service.rangerHorsServiceParCodes(codeOuTag, codeBarreEtagere, matriculeAgent);
+    }
+
     @PostMapping("/retirer")
     public Map<String, Object> retirer(@RequestParam String codeOuTag) {
         return service.retirer(codeOuTag);

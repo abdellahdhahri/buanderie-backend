@@ -11,6 +11,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+/** Produit de nettoyage utilisé au lavage (détergent, désinfectant…). Géré en interne, indépendant de CUBIX. */
 @Entity
 @Table(name = "produits_nettoyage")
 @Data
@@ -29,10 +30,8 @@ public class ProduitNettoyage {
     @Column(name = "code_barre", unique = true, length = 100)
     private String codeBarre;
 
-    /** Dosage recommandé (ex. 7.5). */
     private Double dosage;
 
-    /** Dilution (ex. 100). */
     private Double dilution;
 
     @Column(name = "volume_total")
@@ -41,17 +40,27 @@ public class ProduitNettoyage {
     @Column(name = "concentration_active")
     private Double concentrationActive;
 
-    /** Durée d'utilisation après ouverture, en jours. */
     @Column(name = "duree_utilisation_apres_ouverture")
     private Integer dureeUtilisationApresOuverture;
 
-    /** Température de stockage en °C. */
     @Column(name = "temperature_stockage")
     private Double temperatureStockage;
 
-    /** LIQUIDE, POUDRE, GEL… */
+
     @Column(name = "type_produit", length = 30)
     private String typeProduit;
+
+    @Column(name = "utilise_pour", length = 60)
+    private String utilisePour;
+
+    /** Ce produit est-il autorisé pour ce critère de lavage (INFECTE, BLANC ou COULEUR) ? */
+    public boolean autorisePour(String critere) {
+        if (utilisePour == null || critere == null) return false;
+        for (String c : utilisePour.split(",")) {
+            if (c.trim().equalsIgnoreCase(critere)) return true;
+        }
+        return false;
+    }
 
     @Builder.Default
     @Column(nullable = false)

@@ -42,8 +42,10 @@ public class BacController {
 
     /** Mode CUBIX : importe la sélection (liste d'ids d'immobilisation) puis relit les bacs. */
     @PostMapping("/import")
-    public java.util.Map<String, Object> importerBacs(@RequestBody List<Long> ids) {
-        return cubixBacImportService.importer(ids);
+    public java.util.Map<String, Object> importerBacs(@RequestBody List<Long> ids,
+                                                      @RequestParam(required = false) Long personnelId,
+                                                      @RequestParam(required = false) String personnelNom) {
+        return cubixBacImportService.importer(ids, personnelId, personnelNom);
     }
 
     @GetMapping
@@ -85,7 +87,6 @@ public class BacController {
         return bacService.findByEtat(etat);
     }
 
-    /** Modifie les champs internes d'un bac (seuls les champs fournis changent). */
     @PutMapping("/{id}")
     public Bac modifier(@PathVariable Long id, @RequestBody BacDTO bacDTO) {
         return bacService.modifier(id, bacDTO);

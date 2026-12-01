@@ -38,6 +38,14 @@ public class BacDTO {
     private String designation;
     private String sourceDonnee;
     private String idExterne;
+    private Long couleurId;
+    private String couleurNom;
+    private String couleurHex;
+    /** Avertissement non bloquant (tri par couleur en mode AVERTIR). */
+    private String avertissement;
+    private Long personnelId;
+    private String personnelNom;
+    private LocalDateTime dateImport;
 
     public static BacDTO from(Bac b) {
         if (b == null) return null;
@@ -58,6 +66,10 @@ public class BacDTO {
                 .quantiteDeclaree(b.getQuantiteDeclaree())
                 .detailQuantites(b.getDetailQuantites())
                 .designation(b.getDesignation())
+                .couleurId(b.getCouleurId())
+                .personnelId(b.getPersonnelId())
+                .personnelNom(b.getPersonnelNom())
+                .dateImport(b.getDateImport())
                 .sourceDonnee(b.getSourceDonnee() == null ? null : b.getSourceDonnee().name())
                 .idExterne(b.getIdExterne())
                 .nombreLinges(b.getLinges() != null ? b.getLinges().size() : 0)
