@@ -38,6 +38,10 @@ public class BacDTO {
     private String designation;
     private String sourceDonnee;
     private String idExterne;
+    /** Bac réceptionné d'où vient le linge qui vient d'être trié (réponse du tri). */
+    private String bacSourceCode;
+    private Integer bacSourceRestants;
+    private Boolean bacSourceLibere;
     private Long couleurId;
     private String couleurNom;
     private String couleurHex;

@@ -48,6 +48,7 @@ public class ReceptionArsenalService {
     private final LingeArsenalRepository lingeArsenalRepository;
     private final HistoriqueLingeRepository historiqueLingeRepository;
     private final tn.softsys.buanderie.service.Reporting.NotificationService notificationService;
+    private final tn.softsys.buanderie.repository.ServiceRepository serviceRepository;
 
     @Transactional
     public ReceptionArsenal enregistrerReception(
@@ -325,6 +326,8 @@ public class ReceptionArsenalService {
                     + " comptée(s) pour " + aRanger.size() + " attendue(s). Rangez les linges un par un.");
         }
 
+        aRanger.forEach(r -> exigerServiceArsenal(arsenalID, r.getLinge()));
+
         String nomArsenal = nomArsenal(arsenalID);
         aRanger.forEach(r -> ranger(r, arsenalID, cible, personnelId, nomArsenal, remise.getNumeroLivraison()));
 
@@ -370,6 +373,8 @@ public class ReceptionArsenalService {
             throw new IllegalArgumentException("Le linge " + linge.getCodeBarre() + " est déjà rangé.");
         }
 
+        exigerServiceArsenal(arsenalID, linge);
+
         ranger(lien, arsenalID, cible, personnelId, nomArsenal(arsenalID), remise.getNumeroLivraison());
 
         Map<String, Object> reponse = new LinkedHashMap<>();
@@ -377,6 +382,49 @@ public class ReceptionArsenalService {
         reponse.put("codeBarre", linge.getCodeBarre());
         reponse.put("categorie", lien.getCategorie().name());
         reponse.put("arsenalEmplacementID", cible.getEmplacementID());
+        reponse.put("resteARanger", remiseLingeLingeRepository.countByRemiseLinge_IdAndDateRangementIsNull(remiseLingeId));
+        return reponse;
+    }
+
+    /**
+     * Vérification d'un linge au moment du scan, avant tout rangement : il doit appartenir à cette remise et ne pas
+     * être déjà rangé. Ne modifie rien ; un linge incorrect déclenche l'erreur (et la notification d'écart).
+     */
+    @Transactional
+    public Map<String, Object> verifierLinge(Long remiseLingeId, String codeLinge, Long arsenalID) {
+        RemiseLinge remise = remiseLingeRepository.findById(remiseLingeId)
+                .orElseThrow(() -> new IllegalArgumentException("Remise introuvable."));
+        Linge linge = rechercherLinge(codeLinge);
+
+        RemiseLingeLinge lien = remiseLingeLingeRepository
+                .findByRemiseLinge_IdAndLinge_Id(remiseLingeId, linge.getId())
+                .orElse(null);
+
+        if (lien == null) {
+            String ailleurs = remiseLingeLingeRepository
+                    .findFirstByLinge_IdAndDateRangementIsNullOrderByDateScanDesc(linge.getId())
+                    .map(r -> " Il appartient à la remise " + r.getRemiseLinge().getNumeroLivraison() + ".")
+                    .orElse("");
+            String message = "Linge incorrect : " + linge.getCodeBarre() + " ne fait pas partie de la remise "
+                    + remise.getNumeroLivraison() + "." + ailleurs;
+            notificationService.notifierEcartReception("Linge incorrect à la réception", message, linge);
+            throw new IllegalArgumentException(message);
+        }
+        if (lien.getDateRangement() != null) {
+            throw new IllegalArgumentException("Le linge " + linge.getCodeBarre() + " est déjà rangé.");
+        }
+
+        exigerServiceArsenal(arsenalID, linge);   // si l'arsenal est déjà choisi
+
+        Map<String, Object> reponse = new LinkedHashMap<>();
+        reponse.put("valide", true);
+        reponse.put("codeBarre", linge.getCodeBarre());
+        reponse.put("designation", linge.getDesignation());
+        reponse.put("categorie", lien.getCategorie().name());
+        // Service du linge : l'écran ne propose que les arsenaux de ce service
+        reponse.put("serviceId", linge.getServiceId());
+        reponse.put("serviceNom", linge.getServiceId() != null ? nomService(linge.getServiceId()) : null);
+        reponse.put("numeroLivraison", remise.getNumeroLivraison());
         reponse.put("resteARanger", remiseLingeLingeRepository.countByRemiseLinge_IdAndDateRangementIsNull(remiseLingeId));
         return reponse;
     }
@@ -560,6 +608,26 @@ public class ReceptionArsenalService {
         reponse.put("arsenalID", emplacement != null ? emplacement.getArsenalID() : null);
         reponse.put("arsenal", emplacement != null ? nomArsenal(emplacement.getArsenalID()) : null);
         return reponse;
+    }
+
+    /** Un linge n'est rangé que dans un arsenal rattaché à son propre service (sans service : aucune restriction). */
+    private void exigerServiceArsenal(Long arsenalID, Linge linge) {
+        if (arsenalID == null || linge == null || linge.getServiceId() == null) {
+            return;
+        }
+        Long serviceArsenal = arsenalReferentielService.getServiceId(arsenalID);
+        if (serviceArsenal == null || serviceArsenal.equals(linge.getServiceId())) {
+            return;
+        }
+        String message = "Le linge " + linge.getCodeBarre() + " appartient au service "
+                + nomService(linge.getServiceId()) + " : l'arsenal " + nomArsenal(arsenalID)
+                + " est rattaché au service " + nomService(serviceArsenal) + ".";
+        notificationService.notifierEcartReception("Linge dans le mauvais arsenal", message, linge);
+        throw new IllegalArgumentException(message);
+    }
+
+    private String nomService(Long id) {
+        return serviceRepository.findById(id).map(s -> s.getNom()).orElse("#" + id);
     }
 
     private void ranger(RemiseLingeLinge lien, Long arsenalID, EmplacementDto cible, Long personnelId,

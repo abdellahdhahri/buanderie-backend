@@ -13,6 +13,12 @@ import java.util.List;
 @Repository
 public interface HistoriqueLingeRepository extends JpaRepository<HistoriqueLinge, Long> {
 
+    /** Date de la dernière pose (passage à LIVRE) parmi les linges donnés. */
+    @Query("select max(h.dateOperation) from HistoriqueLinge h where h.linge.id in :lingeIds "
+            + "and h.etatApres = tn.softsys.buanderie.entity.enums.EtatLinge.LIVRE")
+    LocalDateTime dernierePose(@Param("lingeIds") List<Long> lingeIds);
+
+
     List<HistoriqueLinge> findByLingeIdOrderByDateOperationDesc(Long lingeId);
 
     List<HistoriqueLinge> findByLingeCodeBarreOrderByDateOperationDesc(String codeBarre);

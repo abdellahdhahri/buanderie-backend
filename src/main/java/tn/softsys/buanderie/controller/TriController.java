@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -29,6 +30,18 @@ public class TriController {
     @PostMapping
     public ResponseEntity<BacDTO> affecterAuBac(@RequestBody AffectationBacRequest request) {
         return ResponseEntity.ok(triService.affecterAuBac(request));
+    }
+
+    /** Écran de tri : bacs réceptionnés avec le nombre de linges restants. */
+    @GetMapping("/bacs-receptionnes")
+    public ResponseEntity<List<java.util.Map<String, Object>>> bacsReceptionnes() {
+        return ResponseEntity.ok(triService.bacsReceptionnes());
+    }
+
+    /** Contenu (linges restants à trier) d'un bac réceptionné. */
+    @GetMapping("/bacs-receptionnes/{codeBac}")
+    public ResponseEntity<java.util.Map<String, Object>> detailBacReceptionne(@PathVariable String codeBac) {
+        return ResponseEntity.ok(triService.detailBacReceptionne(codeBac));
     }
 
     @GetMapping("/bacs/suggestion")

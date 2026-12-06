@@ -45,6 +45,76 @@ public class DistributionService {
     private final ServiceRepository   serviceRepository;
     private final PersonnelRepository personnelRepository;
     private final ArsenalRepository arsenalRepository;
+    private final tn.softsys.buanderie.service.management.ModeleLitService modeleLitService;
+    private final tn.softsys.buanderie.repository.ParametreApplicationRepository parametreRepo;
+
+    private static final String CLE_CHAMBRE_EN_LIT = "DISTRIB_CHAMBRE_EN_MODE_LIT";
+    private static final String CLE_CHAMBRE_CATEGORIES = "DISTRIB_CHAMBRE_CATEGORIES";
+
+    private static final String CLE_SERVICE_OBLIGATOIRE = "DISTRIB_SERVICE_OBLIGATOIRE";
+
+    /** Un linge rattaché à un service ne peut être distribué que dans ce service (défaut : non). */
+    public boolean serviceObligatoire() {
+        return Boolean.parseBoolean(param(CLE_SERVICE_OBLIGATOIRE, "false"));
+    }
+
+    private void verifierService(Linge linge, Long serviceCible) {
+        if (!serviceObligatoire()) return;
+        Long propre = linge.getServiceId();
+        if (propre != null && serviceCible != null && !propre.equals(serviceCible)) {
+            String nom = serviceRepository.findById(propre)
+                    .map(sv -> sv.getNom()).orElse("#" + propre);
+            throw new BusinessException("Ce linge appartient au service « " + nom
+                    + " » : distribution dans un autre service interdite.");
+        }
+    }
+
+    private String param(String cle, String defaut) {
+        return parametreRepo.findById(cle)
+                .map(tn.softsys.buanderie.entity.ParametreApplication::getValeur)
+                .filter(v -> v != null && !v.isBlank()).orElse(defaut);
+    }
+
+    /** Distribution au niveau chambre autorisée même en rattachement LIT ? (défaut : oui) */
+    public boolean chambreEnModeLitActive() {
+        return Boolean.parseBoolean(param(CLE_CHAMBRE_EN_LIT, "true"));
+    }
+
+    /** Catégories autorisées au niveau chambre en mode LIT (vide = toutes). */
+    public List<String> categoriesChambre() {
+        String v = param(CLE_CHAMBRE_CATEGORIES, "");
+        if (v.isBlank()) return List.of();
+        return Arrays.stream(v.split(",")).map(String::trim).filter(x -> !x.isEmpty())
+                .map(String::toUpperCase).collect(Collectors.toList());
+    }
+
+    public Map<String, Object> getParametresChambre() {
+        return Map.of("chambreEnModeLit", chambreEnModeLitActive(),
+                "categories", categoriesChambre(),
+                "serviceObligatoire", serviceObligatoire());
+    }
+
+    @Transactional
+    public Map<String, Object> setParametresChambre(Boolean chambreEnModeLit, List<String> categories,
+                                                    Boolean serviceObligatoire) {
+        if (serviceObligatoire != null) sauverParam(CLE_SERVICE_OBLIGATOIRE, String.valueOf(serviceObligatoire));
+        if (chambreEnModeLit != null) sauverParam(CLE_CHAMBRE_EN_LIT, String.valueOf(chambreEnModeLit));
+        if (categories != null) {
+            for (String c : categories) {
+                try { tn.softsys.buanderie.entity.enums.CategLinge.valueOf(c.trim().toUpperCase()); }
+                catch (Exception e) { throw new BusinessException("Catégorie inconnue : " + c); }
+            }
+            sauverParam(CLE_CHAMBRE_CATEGORIES, String.join(",", categories));
+        }
+        return getParametresChambre();
+    }
+
+    private void sauverParam(String cle, String valeur) {
+        var p = parametreRepo.findById(cle).orElseGet(tn.softsys.buanderie.entity.ParametreApplication::new);
+        p.setCle(cle);
+        p.setValeur(valeur);
+        parametreRepo.save(p);
+    }
 
 
 
@@ -72,27 +142,33 @@ public class DistributionService {
             List<Linge> poses = lingeRepo
                     .findByLitIdInAndEtat(List.of(lit.getId()), EtatLinge.LIVRE);
             boolean litVide = poses.isEmpty();
-            return Map.<String, Object>of(
-                    "litId",         lit.getId(),
-                    "codeLit",       lit.getCode() != null ? lit.getCode() : "",
-                    "estInfecte",    litsInfectes.contains(lit.getId()),
-                    "nbLingesPoses", poses.size(),
-                    "litVide",       litVide,
-                    "lingesPoses",   poses.stream().map(l -> Map.<String, Object>of(
-                            "lingeId",   l.getId(),
-                            "codeBarre", l.getCodeBarre(),
-                            "categorie", l.getCategorie().name()
-                    )).collect(Collectors.toList())
-            );
+            Map<String, Object> ligne = new java.util.LinkedHashMap<>();
+            ligne.put("litId",         lit.getId());
+            ligne.put("codeLit",       lit.getCode() != null ? lit.getCode() : "");
+            ligne.put("estInfecte",    litsInfectes.contains(lit.getId()));
+            ligne.put("nbLingesPoses", poses.size());
+            ligne.put("litVide",       litVide);
+            ligne.put("lingesPoses",   poses.stream().map(l -> Map.<String, Object>of(
+                    "lingeId",   l.getId(),
+                    "codeBarre", l.getCodeBarre(),
+                    "categorie", l.getCategorie().name()
+            )).collect(Collectors.toList()));
+            Map<String, Object> modele = modeleLitService.composition(lit.getId(), lit.getModeleLitId());
+            ligne.put("modeleLit", modele);   // null si le lit n'a pas de modèle
+            return ligne;
         }).collect(Collectors.toList());
 
         List<Linge> disponibles = lingesDisponibles().stream()
                 .filter(l -> l.getChambreId() == null
                         || l.getChambreId().equals(chambre.getId()))
+                .filter(l -> !serviceObligatoire() || l.getServiceId() == null
+                        || chambre.getServiceId() == null
+                        || l.getServiceId().equals(chambre.getServiceId()))
                 .collect(Collectors.toList());
 
         List<Map<String, Object>> dansChambre = lingeRepo
                 .findByChambreIdAndEtat(chambre.getId(), EtatLinge.LIVRE).stream()
+                .filter(l -> l.getLitId() == null)
                 .map(l -> Map.<String, Object>of(
                         "lingeId",   l.getId(),
                         "codeBarre", l.getCodeBarre(),
@@ -104,6 +180,8 @@ public class DistributionService {
                 "codeChambre", chambre.getCode(),
                 "niveauRattachement", parChambre ? "CHAMBRE" : "LIT",
                 "lingesDansChambre", dansChambre,
+                "distributionChambreActive", parChambre || chambreEnModeLitActive(),
+                "categoriesChambre", categoriesChambre(),
                 "nbLits",      lits.size(),
                 "lits",        litsDto,
                 "disponibles", disponibles.stream().map(l -> Map.<String, Object>of(
@@ -136,9 +214,12 @@ public class DistributionService {
             throw new BusinessException(
                     "Linge déjà affecté au lit " + linge.getLitId());
 
+        modeleLitService.verifier(litId, linge);   // modèle de lit à respecter
+
         Long serviceId = chambreLitService.findChambreById(chambreId)
                 .map(ChambreDto::getServiceId)
                 .orElse(null);
+        verifierService(linge, serviceId);
 
         EtatLinge ancien = linge.getEtat();
 
@@ -151,6 +232,7 @@ public class DistributionService {
         linge.setStatutCollecte(null);
         linge.setArsenalEmplacementID(null);
         linge.setEmplacement(null);
+        linge.setEtagereId(null);
 
         lingeRepo.save(linge);
 
@@ -226,6 +308,8 @@ public class DistributionService {
             throw new BusinessException(
                     "Linge non disponible — état : " + linge.getEtat());
 
+        verifierService(linge, serviceId);
+
         EtatLinge ancien = linge.getEtat();
 
         linge.setServiceId(serviceId);
@@ -236,6 +320,7 @@ public class DistributionService {
         linge.setEtat(EtatLinge.LIVRE);
         linge.setStatutCollecte(null);
         linge.setEmplacement(null);
+        linge.setEtagereId(null);
 
         lingeRepo.save(linge);
 
@@ -379,8 +464,13 @@ public class DistributionService {
 
         Linge linge = findLinge(codeOuTag);
 
+        if (litId != null) {
+            modeleLitService.verifier(litId, linge);   // modèle de lit à respecter
+        }
+
         // serviceId transmis depuis la distribution
         Long serviceId = dist.getServiceId();
+        verifierService(linge, serviceId);
 
         EtatLinge ancien = linge.getEtat();
 
@@ -480,7 +570,11 @@ public class DistributionService {
     public Map<String, Object> distribuerSurChambre(Long chambreId,
                                                     String codeOuTag,
                                                     String matriculeAgent) {
-        profilExploitationService.exigerNiveau(NiveauRattachement.CHAMBRE);
+        boolean niveauLit = profilExploitationService.niveauRattachement() == NiveauRattachement.LIT;
+        if (niveauLit && !chambreEnModeLitActive()) {
+            throw new BusinessException(
+                    "Distribution au niveau chambre non activée (rattachement LIT).");
+        }
 
         Personnel agent = matriculeAgent == null || matriculeAgent.isBlank()
                 ? null
@@ -491,6 +585,15 @@ public class DistributionService {
 
         Linge linge = findLinge(codeOuTag);
 
+        if (niveauLit) {
+            List<String> autorisees = categoriesChambre();
+            if (!autorisees.isEmpty() && (linge.getCategorie() == null
+                    || !autorisees.contains(linge.getCategorie().name()))) {
+                throw new BusinessException("Ce linge (" + linge.getCategorie()
+                        + ") ne peut pas être distribué au niveau chambre. Autorisés : " + autorisees);
+            }
+        }
+
         if (!etatsDisponibles().contains(linge.getEtat())) {
             throw new BusinessException(
                     "Linge non disponible — état : " + linge.getEtat()
@@ -500,6 +603,7 @@ public class DistributionService {
         ChambreDto chambre = chambreLitService.findChambreById(chambreId)
                 .orElseThrow(() -> new BusinessException("Chambre introuvable : " + chambreId));
         Long serviceId = chambre.getServiceId();
+        verifierService(linge, serviceId);
 
         EtatLinge ancien = linge.getEtat();
 
@@ -512,6 +616,7 @@ public class DistributionService {
         linge.setStatutCollecte(null);
         linge.setArsenalEmplacementID(null);
         linge.setEmplacement(null);
+        linge.setEtagereId(null);
 
         lingeRepo.save(linge);
 
@@ -580,6 +685,7 @@ public class DistributionService {
                     linge.setEmplacement(arsenalRepository.findByServiceId(linge.getServiceId()));
                 } catch (org.springframework.dao.IncorrectResultSizeDataAccessException e) {
                     linge.setEmplacement(null);
+                    linge.setEtagereId(null);
                 }
             }
         }

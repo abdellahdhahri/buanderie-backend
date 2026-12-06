@@ -38,10 +38,10 @@ public class PliageService {
     private final AgentRepository agentRepository;
     private final HistoriqueLingeRepository historiqueRepository;
     private final PersonnelRepository personnelRepository;
-   // private final tn.softsys.buanderie.service.Reporting.EmailService emailService;
     private final ParcoursService parcoursService;
     private final NotificationService notificationService;
     private final tn.softsys.buanderie.service.management.EtagereService etagereService;
+    private final tn.softsys.buanderie.service.management.FinDeVieService finDeVieService;
 
     @Transactional
     public Linge plier(PliageRequest request) {
@@ -68,6 +68,17 @@ public class PliageService {
 
         EtatLinge ancienEtat = linge.getEtat();
 
+        // Fin de vie (si activée) : le linge ne retourne pas en circulation, il passe hors service sur l'étagère dédiée
+        if (finDeVieService.doitPasserHorsService(linge)) {
+            linge.setEtat(EtatLinge.HORS_SERVICE);
+            linge.setEtagereId(null);
+            linge = lingeRepository.save(linge);
+            creerHistorique(linge, agent.getId(), ancienEtat, EtatLinge.HORS_SERVICE,
+                    "Fin de vie : " + linge.getNbLavage() + "/" + linge.getDureVie() + " lavages — hors service");
+            etagereService.rangerPanne(linge, request.getCodeBarreEtagere(), agent.getId());
+            return linge;
+        }
+
         linge.setEtat(EtatLinge.PLIE);
         linge.setEtagereId(null);
 
@@ -83,7 +94,6 @@ public class PliageService {
 
         if (linge.getCategorie() == CategLinge.UNIFORME) {
             notificationService.notifierUniformeStocke(linge);
-           // emailService.notifierUniformePret(linge);
         }
 
         if (request.getCodeBarreEtagere() != null && !request.getCodeBarreEtagere().isBlank()) {

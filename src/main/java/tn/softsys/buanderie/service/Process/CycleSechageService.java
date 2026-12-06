@@ -39,6 +39,7 @@ public class CycleSechageService {
     private final AgentRepository            agentRepository;
     private final LingeRepository            lingeRepository;
     private final HistoriqueLingeRepository  historiqueLingeRepository;
+    private final tn.softsys.buanderie.service.management.FinDeVieService finDeVieService;
     private final NotificationService        notificationService;
     private final PersonnelRepository personnelRepository;
     private final ParcoursService parcoursService;
@@ -102,7 +103,7 @@ public class CycleSechageService {
                 .temperature(programme.getTemperatureCelsius())
                 .description(programme.getDescription() != null
                         ? programme.getDescription()
-                          + " | Humidité cible : " + programme.getNiveauHumidite() + "%"
+                        + " | Humidité cible : " + programme.getNiveauHumidite() + "%"
                         : "Humidité cible : " + programme.getNiveauHumidite() + "%")
                 .duree(programme.getDureeMinutes())
                 .build();
@@ -148,6 +149,12 @@ public class CycleSechageService {
 
         ProgrammeSechage programme = programmePourBac(bac);
         double poids = poidsDuBac(bac, poidsCharge);
+        Double capaciteMachine = machine.getCapaciteKg();
+        if (capaciteMachine != null && capaciteMachine > 0 && poids > capaciteMachine) {
+            throw new BusinessException("Capacité de la machine " + machine.getCode() + " dépassée : "
+                    + String.format(java.util.Locale.FRANCE, "%.1f", poids) + " kg chargés pour "
+                    + String.format(java.util.Locale.FRANCE, "%.1f", capaciteMachine) + " kg maximum.");
+        }
 
         CycleSechage cycle = cycleRepo.save(
                 CycleSechage.builder()
@@ -318,9 +325,7 @@ public class CycleSechageService {
             linge.setEtat(EtatLinge.SECHE);
             linge.setBac(null);
 
-            if (linge.getDureVie() != null && linge.getNbLavage() >= linge.getDureVie()) {
-                notificationService.notifierFinDeVie(linge);
-            }
+            finDeVieService.notifierSiNecessaire(linge, linge.getNbLavage());
 
             historiqueLingeRepository.save(HistoriqueLinge.builder()
                     .linge(linge)

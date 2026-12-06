@@ -267,7 +267,12 @@ public class SynchronisationLingesService {
                 if (d.categorie != null) {
                     categorie = d.categorie;
                 } else {
-                    categorie = categLingeResolver.resoudre(d.designation);
+                    var resolution = categLingeResolver.analyser(d.designation);
+                    if (resolution.ignorer()) {
+                        ignores++;          // article qui n'est pas du linge (règle « ignorer »)
+                        continue;
+                    }
+                    categorie = resolution.categorie() != null ? resolution.categorie() : CategLinge.AUTRE;
                 }
 
                 aSauver.add(Linge.builder()

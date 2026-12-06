@@ -15,24 +15,19 @@ import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import tn.softsys.buanderie.entity.CouleurLinge;
 import tn.softsys.buanderie.entity.Linge;
-import tn.softsys.buanderie.entity.ParametreApplication;
-import tn.softsys.buanderie.entity.enums.ModeTriCouleur;
 import tn.softsys.buanderie.exception.BusinessException;
 import tn.softsys.buanderie.repository.BacRepository;
 import tn.softsys.buanderie.repository.CouleurLingeRepository;
 import tn.softsys.buanderie.repository.LingeRepository;
-import tn.softsys.buanderie.repository.ParametreApplicationRepository;
 
 /** Palette de couleurs paramétrable, affectation aux linges et réglage du tri par couleur. */
 @Service
 @RequiredArgsConstructor
 public class CouleurLingeService {
 
-    private static final String CLE_MODE_TRI = "TRI_COULEUR_MODE";
     private static final Pattern HEX = Pattern.compile("^#[0-9A-Fa-f]{6}$");
 
     private final CouleurLingeRepository repository;
-    private final ParametreApplicationRepository parametres;
     private final LingeRepository lingeRepository;
     private final BacRepository bacRepository;
     private final tn.softsys.buanderie.repository.FamilleCouleurRepository familleRepository;
@@ -122,32 +117,6 @@ public class CouleurLingeService {
     }
 
     // ------------------------------------------------------------------ tri
-
-    @Transactional(readOnly = true)
-    public ModeTriCouleur getModeTri() {
-        return parametres.findById(CLE_MODE_TRI)
-                .map(ParametreApplication::getValeur)
-                .map(v -> {
-                    try {
-                        return ModeTriCouleur.valueOf(v);
-                    } catch (IllegalArgumentException e) {
-                        return ModeTriCouleur.OFF;
-                    }
-                })
-                .orElse(ModeTriCouleur.OFF);
-    }
-
-    @Transactional
-    public ModeTriCouleur setModeTri(ModeTriCouleur mode) {
-        if (mode == null) {
-            throw new BusinessException("Mode invalide : OFF, AVERTIR ou STRICT.");
-        }
-        ParametreApplication p = parametres.findById(CLE_MODE_TRI).orElseGet(ParametreApplication::new);
-        p.setCle(CLE_MODE_TRI);
-        p.setValeur(mode.name());
-        parametres.save(p);
-        return mode;
-    }
 
     /**
      * Deux couleurs sont compatibles si elles sont identiques ou de la même famille de tri.

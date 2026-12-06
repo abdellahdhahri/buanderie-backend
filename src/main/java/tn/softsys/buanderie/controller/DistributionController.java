@@ -20,7 +20,6 @@ public class DistributionController {
     @GetMapping("/api/distribution/chambre")
     public ResponseEntity<Map<String, Object>> scanChambre(
             @RequestParam String codeBarre,
-            // Lecture seule : le badge n'est pas exigé pour consulter une chambre.
             @RequestParam(required = false) String matriculeAgent) {
         return ResponseEntity.ok(
                 distributionService.scanChambrePourDistribution(codeBarre, matriculeAgent));
@@ -52,12 +51,28 @@ public class DistributionController {
                 distributionService.distribuerSurChambre(chambreId, codeOuTag, matriculeAgent));
     }
 
+    @GetMapping("/api/distribution/parametres")
+    public ResponseEntity<Map<String, Object>> parametres() {
+        return ResponseEntity.ok(distributionService.getParametresChambre());
+    }
+
+    @PutMapping("/api/distribution/parametres")
+    public ResponseEntity<Map<String, Object>> majParametres(@RequestBody Map<String, Object> body) {
+        Boolean actif = body.get("chambreEnModeLit") == null ? null
+                : Boolean.valueOf(String.valueOf(body.get("chambreEnModeLit")));
+        @SuppressWarnings("unchecked")
+        java.util.List<String> cats = (java.util.List<String>) body.get("categories");
+        return ResponseEntity.ok(distributionService.setParametresChambre(actif, cats,
+                body.get("serviceObligatoire") == null ? null
+                        : Boolean.valueOf(String.valueOf(body.get("serviceObligatoire")))));
+    }
+
     // ── SERVICE ───────────────────────────────────────────────────────
 
     @GetMapping("/api/distribution/service")
     public ResponseEntity<Map<String, Object>> lingesService(
             @RequestParam Long   serviceId,
-            @RequestParam String matriculeAgent) {
+            @RequestParam(required = false) String matriculeAgent) {
         return ResponseEntity.ok(
                 distributionService.getLingesStockePourService(serviceId, matriculeAgent));
     }
@@ -75,7 +90,7 @@ public class DistributionController {
     @GetMapping("/api/distribution/uniforme")
     public ResponseEntity<Map<String, Object>> uniformesPersonnel(
             @RequestParam String codeBadge,
-            @RequestParam String matriculeAgent) {
+            @RequestParam(required = false) String matriculeAgent) {
         return ResponseEntity.ok(
                 distributionService.getUniformesPourPersonnel(codeBadge, matriculeAgent));
     }

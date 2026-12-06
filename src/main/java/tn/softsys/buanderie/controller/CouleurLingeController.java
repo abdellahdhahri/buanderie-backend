@@ -13,12 +13,14 @@ import tn.softsys.buanderie.entity.CouleurLinge;
 import tn.softsys.buanderie.entity.enums.ModeTriCouleur;
 import tn.softsys.buanderie.service.management.CouleurLingeService;
 
+/** Palette de couleurs, affectation aux linges et réglage du tri par couleur. */
 @RestController
 @RequestMapping("/api/couleurs")
 @RequiredArgsConstructor
 public class CouleurLingeController {
 
     private final CouleurLingeService service;
+    private final tn.softsys.buanderie.service.management.TriParametreService triParametres;
 
     @GetMapping
     public List<CouleurLinge> lister(@RequestParam(defaultValue = "false") boolean actives) {
@@ -49,7 +51,7 @@ public class CouleurLingeController {
 
     @GetMapping("/mode-tri")
     public Map<String, Object> getModeTri() {
-        return Map.of("mode", service.getModeTri().name());
+        return Map.of("mode", triParametres.modeCouleur().name());
     }
 
     @PutMapping("/mode-tri")
@@ -61,7 +63,7 @@ public class CouleurLingeController {
         } catch (IllegalArgumentException e) {
             mode = null;
         }
-        return Map.of("mode", service.setModeTri(mode).name());
+        return Map.of("mode", triParametres.definirModeCouleur(mode).name());
     }
 
     @Data

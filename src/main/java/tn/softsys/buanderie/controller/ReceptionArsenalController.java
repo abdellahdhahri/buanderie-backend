@@ -113,6 +113,14 @@ public class ReceptionArsenalController {
                 remiseLingeId, arsenalID, emplacement, quantiteComptee, badgeAgent));
     }
 
+    /** Vérifie un linge dès son scan (appartient-il à cette livraison ?), sans le ranger. */
+    @GetMapping("/remise/{remiseLingeId}/verifier-linge")
+    public ResponseEntity<Map<String, Object>> verifierLinge(
+            @PathVariable Long remiseLingeId, @RequestParam String codeLinge,
+            @RequestParam(required = false) Long arsenalID) {
+        return ResponseEntity.ok(receptionArsenalService.verifierLinge(remiseLingeId, codeLinge, arsenalID));
+    }
+
     @PostMapping("/remise/{remiseLingeId}/ranger-linge")
     public ResponseEntity<Map<String, Object>> rangerLinge(
             @PathVariable Long remiseLingeId,
@@ -122,6 +130,14 @@ public class ReceptionArsenalController {
             @RequestParam(required = false) String badgeAgent) {
         return ResponseEntity.ok(receptionArsenalService.rangerLinge(
                 remiseLingeId, arsenalID, emplacement, codeLinge, badgeAgent));
+    }
+
+    // Fin de réception : signale un écart (notification) s'il reste des linges non scannés
+    @PostMapping("/remise/{remiseLingeId}/terminer")
+    public ResponseEntity<Map<String, Object>> terminerReception(
+            @PathVariable Long remiseLingeId,
+            @RequestParam(required = false) String badgeAgent) {
+        return ResponseEntity.ok(receptionArsenalService.terminerReception(remiseLingeId, badgeAgent));
     }
 
     // Annuler le rangement en arsenal d'un linge (il redevient « à ranger »)

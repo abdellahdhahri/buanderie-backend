@@ -24,7 +24,22 @@ public class LitDetailDTO {
     private String type;
     private Boolean actif;
     private Boolean infecte;
+    private Integer etat;
+    private String etatLibelle;
+    private Boolean occupe;
     private String source;
+    private Long modeleLitId;
+
+    public static String libelleEtat(Integer etat) {
+        if (etat == null) {
+            return null;
+        }
+        return switch (etat) {
+            case 0 -> "Libre";
+            case 2 -> "Occupé";
+            default -> null;
+        };
+    }
 
     public static LitDetailDTO depuis(Lit lit) {
         return LitDetailDTO.builder()
@@ -39,6 +54,10 @@ public class LitDetailDTO {
                 .type(lit.getType())
                 .actif(lit.getActif())
                 .infecte(lit.getInfecte())
+                .etat(lit.getEtatExterne())
+                .etatLibelle(libelleEtat(lit.getEtatExterne()))
+                .occupe(lit.getEtatExterne() == null ? null : lit.getEtatExterne() == 2)
+                .modeleLitId(lit.getModeleLitId())
                 .source(lit.getSource() != null ? lit.getSource().name() : null)
                 .build();
     }

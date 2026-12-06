@@ -11,5 +11,9 @@ public enum CategLinge {
     NAPPE,
     SERVIETTE_TABLE,
     UNIFORME,
+    HOUSSE,
+    COUVERTURE,
+    ALAISE,
+    CHAMP_TABLE,
     AUTRE
 }

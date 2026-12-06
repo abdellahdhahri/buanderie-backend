@@ -20,12 +20,6 @@ import tn.softsys.buanderie.entity.enums.TypeAuthentification;
 import tn.softsys.buanderie.entity.enums.TypeConnecteur;
 import tn.softsys.buanderie.exception.BusinessException;
 
-/**
- * Import des linges « à la CUBIX » : Importables, puis ImporterLinges (catégorie 12 + ligne Linge),
- * puis relecture de Linges pour les enregistrer ici. L'état du linge reste géré par notre application :
- * la synchronisation ne le modifie jamais.
- * Disponible uniquement en mode EXTERNE avec le connecteur CUBIX et l'authentification CUBIX.
- */
 @Service
 @RequiredArgsConstructor
 public class CubixLingeImportService {
@@ -41,7 +35,23 @@ public class CubixLingeImportService {
 
     /** Immobilisations importables (les mêmes que pour les machines : Categorie = 0). */
     public JsonNode importables(String q, int page, int pageSize) {
-        return importables.importables(q, page, pageSize);
+        JsonNode reponse = importables.importables(q, page, pageSize);
+        // Aperçu : catégorie que l'application proposera pour chaque désignation (ou « ignoré »)
+        JsonNode items = reponse == null ? null : reponse.get("items");
+        if (items != null && items.isArray()) {
+            for (JsonNode item : items) {
+                if (item instanceof com.fasterxml.jackson.databind.node.ObjectNode o) {
+                    var resolution = categLingeResolver.analyser(item.path("designation").asText(null));
+                    if (resolution.ignorer() || resolution.categorie() == null) {
+                        o.putNull("categorieSuggeree");
+                    } else {
+                        o.put("categorieSuggeree", resolution.categorie().name());
+                    }
+                    o.put("ignore", resolution.ignorer());
+                }
+            }
+        }
+        return reponse;
     }
 
     public Map<String, Object> importer(List<Long> ids, Long personnelId, String personnelNom) {

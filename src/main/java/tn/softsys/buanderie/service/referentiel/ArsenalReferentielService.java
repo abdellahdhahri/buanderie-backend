@@ -84,11 +84,18 @@ public class ArsenalReferentielService {
         return emplacementRepository.findById(cle).filter(e -> Objects.equals(CleReferentiel.cle(e), cle));
     }
 
+    /** Service de l'arsenal (null si l'arsenal est introuvable ou sans service). */
+    @Transactional(readOnly = true)
+    public Long getServiceId(Long cleArsenal) {
+        return trouverArsenal(cleArsenal).map(Arsenal::getServiceId).orElse(null);
+    }
+
     private ArsenalDto versDto(Arsenal arsenal) {
         return ArsenalDto.builder()
                 .arsenalID(CleReferentiel.cle(arsenal))
                 .designation(arsenal.getNom())
                 .codeBarre(arsenal.getCode())
+                .serviceId(arsenal.getServiceId())
                 .build();
     }
 

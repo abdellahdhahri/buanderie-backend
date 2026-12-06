@@ -22,4 +22,7 @@ public class ArsenalDto {
 
     @JsonProperty("CodeBarre")
     private String codeBarre;
+
+    @JsonProperty("ServiceID")
+    private Long serviceId;
 }

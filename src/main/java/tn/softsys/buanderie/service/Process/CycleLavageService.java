@@ -43,6 +43,7 @@ public class CycleLavageService {
     private final AgentRepository agentRepository;
     private final LingeRepository lingeRepository;
     private final HistoriqueLingeRepository historiqueLingeRepository;
+    private final tn.softsys.buanderie.service.management.FinDeVieService finDeVieService;
     private final NotificationService notificationService;
     private final ProfilExploitationService profilExploitationService;
     private final PersonnelReferentielService personnelReferentielService;
@@ -256,6 +257,7 @@ public class CycleLavageService {
         }
 
         double poids = poidsDuBac(bac, poidsCharge);
+        exigerCapacite(machine, poids);
         ProgrammeLavage programme = resoudreProgramme(bac).programme();
 
         CycleLavage cycle = cycleRepo.save(
@@ -296,6 +298,7 @@ public class CycleLavageService {
         }
 
         double poids = poidsDuBac(bac, poidsCharge);
+        exigerCapacite(cycle.getMachine(), cycle.getPoidsCharge() + poids);
 
         mettreBacEnLavage(bac, linges, cycle.getPersonnelId(), cycle.getId());
 
@@ -304,6 +307,16 @@ public class CycleLavageService {
         ajouterBacAuCycle(cycle, bac, poids, linges.size());
 
         return cycleRepo.save(cycle);
+    }
+
+    /** Le poids chargé (cycle en cours + nouveau bac) ne doit pas dépasser la capacité de la machine. */
+    private void exigerCapacite(Machine machine, double poidsTotal) {
+        Double capacite = machine.getCapaciteKg();
+        if (capacite != null && capacite > 0 && poidsTotal > capacite) {
+            throw new BusinessException("Capacité de la machine " + machine.getCode() + " dépassée : "
+                    + String.format(java.util.Locale.FRANCE, "%.1f", poidsTotal) + " kg chargés pour "
+                    + String.format(java.util.Locale.FRANCE, "%.1f", capacite) + " kg maximum.");
+        }
     }
 
     private Bac resoudreBacDeTri(String codeBac) {
@@ -350,9 +363,7 @@ public class CycleLavageService {
             linge.setBac(null);
             linge.setCycleLavageId(cycleId);
 
-            if (linge.getDureVie() != null && linge.getNbLavage() + 1 >= linge.getDureVie()) {
-                notificationService.notifierFinDeVie(linge);
-            }
+            finDeVieService.notifierSiNecessaire(linge, linge.getNbLavage() + 1);
 
             historiqueLingeRepository.save(
                     HistoriqueLinge.builder()
@@ -598,6 +609,7 @@ public class CycleLavageService {
         double poids = poidsCharge != null
                 ? poidsCharge
                 : (bac.getPoids() != null ? bac.getPoids() : 0.0);
+        exigerCapacite(machine, poids);
 
         CycleLavage cycle = cycleRepo.save(
                 CycleLavage.builder()

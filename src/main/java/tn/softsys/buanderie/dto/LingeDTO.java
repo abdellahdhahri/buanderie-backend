@@ -7,6 +7,7 @@ import tn.softsys.buanderie.entity.enums.EtatLinge;
 public class LingeDTO {
 
     private Long id;
+    private String designation;
     private String categorie;
     private String groupeLavage;
     private Long chambre_id;

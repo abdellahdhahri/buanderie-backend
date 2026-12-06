@@ -17,4 +17,5 @@ public class LitDto {
     private Long chambreId;
     private Integer etat;
     private Boolean infecte;
+    private Long modeleLitId;
 }

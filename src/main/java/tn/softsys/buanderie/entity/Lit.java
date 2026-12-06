@@ -68,6 +68,9 @@ public class Lit {
     @Builder.Default
     private Boolean infecte = false;
 
+    @Column(name = "etat_externe")
+    private Integer etatExterne;
+
     @Enumerated(EnumType.STRING)
     @Column(length = 20)
     private SourceDonnee source;
@@ -76,6 +79,9 @@ public class Lit {
     private String idExterne;
 
     private LocalDateTime dateSynchro;
+
+    @Column(name = "modele_lit_id")
+    private Long modeleLitId;
 
     @PrePersist
     public void prePersist() {

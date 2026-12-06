@@ -20,6 +20,10 @@ public interface LitRepository extends JpaRepository<Lit, Long> {
 
     Lit findFirstByCodeOrderByIdAsc(String code);
 
+    long countByModeleLitId(Long modeleLitId);
+
+    List<Lit> findByModeleLitIdIsNotNull();
+
     List<Lit> findBySource(SourceDonnee source);
 
     Optional<Lit> findBySourceAndIdExterne(SourceDonnee source, String idExterne);

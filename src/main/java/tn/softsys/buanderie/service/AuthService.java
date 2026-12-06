@@ -28,6 +28,19 @@ public class AuthService {
     @Value("${cubix.base-url}")
     private String baseUrl;
 
+    // Compte administrateur local (hors CUBIX) : désactivé par défaut
+    @Value("${app.admin-local.enabled:false}")
+    private boolean adminLocalActif;
+    @Value("${app.admin-local.login:}")
+    private String adminLocalLogin;
+    @Value("${app.admin-local.password-hash:}")
+    private String adminLocalHash;
+    // Privilèges donnés au compte local (modifiable dans application.properties)
+    @Value("${app.admin-local.privileges:LIG,LIG1305,LIG1501,LIG1502,LIG1503,LIG1504,LIG1601,LIG1602,LIG1603,LIG1604,LIG1605}")
+    private String adminLocalPrivileges;
+    private final org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder bcrypt =
+            new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder();
+
     private final RestTemplate restTemplate = new RestTemplate();
 
     private final JwtService jwtService;
@@ -67,6 +80,9 @@ public class AuthService {
         }
 
         String identifiant = login.trim();
+        if (estAdminLocal(identifiant)) {
+            return loginAdminLocal(identifiant, password);
+        }
         CubixClient.Connexion connexion = cubixClient.seConnecter(identifiant, password);
         return ouvrirSession(identifiant, connexion.jeton(), connexion.privileges());
     }
@@ -162,6 +178,32 @@ public class AuthService {
         String token = jwtService.generateToken(securityUser);
 
         LoginResponseDTO reponse = new LoginResponseDTO(token, identifiant, admin, privileges, identite.codeBarre(), userDTO);
+        reponse.setEtapes(etapesDto);
+        return reponse;
+    }
+
+    private boolean estAdminLocal(String login) {
+        return adminLocalActif && !adminLocalLogin.isBlank() && !adminLocalHash.isBlank()
+                && adminLocalLogin.equalsIgnoreCase(login);
+    }
+
+    /** Compte administrateur local : aucun appel CUBIX, toutes les étapes internes. */
+    private LoginResponseDTO loginAdminLocal(String identifiant, String password) {
+        if (!bcrypt.matches(password, adminLocalHash)) {
+            throw new BusinessException("Identifiants invalides");
+        }
+        List<Map<String, Object>> etapesDto = new ArrayList<>();
+        for (tn.softsys.buanderie.entity.LingeEtape e : etapeRepository.findAllByOrderByOrdreAsc()) {
+            Map<String, Object> m = new java.util.LinkedHashMap<>();
+            m.put("id", e.getId());
+            m.put("nom", e.getNom());
+            m.put("code", e.getCode() != null ? e.getCode().name() : null);
+            etapesDto.add(m);
+        }
+        List<String> privileges = new ArrayList<>(java.util.Arrays.asList(adminLocalPrivileges.split(",")));
+        UserDTO userDTO = new UserDTO(null, identifiant, "Administrateur local", null, null, null);
+        String token = jwtService.generateToken(new SecurityUser(identifiant, true, privileges));
+        LoginResponseDTO reponse = new LoginResponseDTO(token, identifiant, true, privileges, null, userDTO);
         reponse.setEtapes(etapesDto);
         return reponse;
     }

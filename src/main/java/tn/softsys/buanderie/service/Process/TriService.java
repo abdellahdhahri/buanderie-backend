@@ -42,6 +42,7 @@ public class TriService {
     private final PersonnelRepository personnelRepository;
     private final ParcoursService parcoursService;
     private final tn.softsys.buanderie.service.management.CouleurLingeService couleurService;
+    private final tn.softsys.buanderie.service.management.TriParametreService triParametres;
 
     @Transactional
     public BacDTO affecterAuBac(AffectationBacRequest request) {
@@ -89,26 +90,46 @@ public class TriService {
             throw new BusinessException("Le type de collecte ne correspond pas.");
         }
 
-        // Tri par couleur (réglage : OFF / AVERTIR / STRICT) — un linge sans couleur n'est jamais bloqué
+        // Critères de tri paramétrables (catégorie, couleur) — un linge sans valeur n'est jamais bloqué
         String avertissement = null;
-        var modeCouleur = couleurService.getModeTri();
-        if (modeCouleur != tn.softsys.buanderie.entity.enums.ModeTriCouleur.OFF) {
-            if (bac.getEtat() == EtatBac.VIDE) {
-                bac.setCouleurId(linge.getCouleurId());
-            } else if (!couleurService.compatibles(bac.getCouleurId(), linge.getCouleurId())) {
-                String msg = "Ce bac contient du linge " + couleurService.nom(bac.getCouleurId())
-                        + " : ce linge est " + couleurService.nom(linge.getCouleurId()) + ".";
-                if (modeCouleur == tn.softsys.buanderie.entity.enums.ModeTriCouleur.STRICT) {
+        var criteres = triParametres.getCriteres();
+        if (!criteres.isEmpty()) {
+            boolean vide = bac.getEtat() == EtatBac.VIDE;
+            java.util.List<String> ecarts = new java.util.ArrayList<>();
+
+            if (criteres.contains(tn.softsys.buanderie.entity.enums.CritereTri.CATEGORIE)) {
+                if (vide) {
+                    bac.setCategorie(linge.getCategorie());
+                } else if (!categorieCompatible(bac, linge)) {
+                    ecarts.add("Ce bac contient des " + bac.getCategorie() + " : ce linge est "
+                            + linge.getCategorie() + ".");
+                } else if (bac.getCategorie() == null && linge.getCategorie() != null) {
+                    bac.setCategorie(linge.getCategorie());
+                }
+            }
+            if (criteres.contains(tn.softsys.buanderie.entity.enums.CritereTri.COULEUR)) {
+                if (vide) {
+                    bac.setCouleurId(linge.getCouleurId());
+                } else if (!couleurService.compatibles(bac.getCouleurId(), linge.getCouleurId())) {
+                    ecarts.add("Ce bac contient du linge " + couleurService.nom(bac.getCouleurId())
+                            + " : ce linge est " + couleurService.nom(linge.getCouleurId()) + ".");
+                } else if (bac.getCouleurId() == null && linge.getCouleurId() != null) {
+                    bac.setCouleurId(linge.getCouleurId());
+                }
+            }
+            if (!ecarts.isEmpty()) {
+                String msg = String.join(" ", ecarts);
+                if (triParametres.strict()) {
                     throw new BusinessException(msg + " Utilisez un autre bac.");
                 }
                 avertissement = msg;
-            } else if (bac.getCouleurId() == null && linge.getCouleurId() != null) {
-                bac.setCouleurId(linge.getCouleurId());
             }
         }
 
         double poidsLinge = linge.getPoids() == null ? 0 : linge.getPoids();
         EtatLinge etatAvant = linge.getEtat();
+
+        Bac bacSource = linge.getBac();     // bac réceptionné d'où vient le linge (peut être null)
 
         linge.setBac(bac);
         linge.setEtat(EtatLinge.EN_TRI);
@@ -129,8 +150,28 @@ public class TriService {
                         .observations("Affectation au bac de tri " + bac.getCode())
                         .build());
 
+        // Le linge quitte le bac réceptionné : quand ce bac est vide, il est libéré.
+        boolean libere = false;
+        int restants = 0;
+        if (bacSource != null && !bacSource.getId().equals(bac.getId())) {
+            restants = lingeRepository.findByBacId(bacSource.getId()).size();
+            if (restants == 0 && bacSource.getEtat() == EtatBac.EN_RECEPTION) {
+                bacSource.setPoids(null);
+                bacSource.setPoidsBalance(null);
+                bacSource.setEtat(bacSource.getUsage() == UsageBac.TRI
+                        ? EtatBac.VIDE : EtatBac.EN_ATTENTE_COLLECTE);
+                bacRepository.save(bacSource);
+                libere = true;
+            }
+        }
+
         BacDTO dto = versDto(bac);
         dto.setAvertissement(avertissement);
+        if (bacSource != null && !bacSource.getId().equals(bac.getId())) {
+            dto.setBacSourceCode(bacSource.getCode());
+            dto.setBacSourceRestants(restants);
+            dto.setBacSourceLibere(libere);
+        }
         return dto;
     }
 
@@ -149,8 +190,8 @@ public class TriService {
         return bacRepository.findByUsage(UsageBac.TRI).stream()
                 .filter(b -> typeCompatible(b, linge))
                 .filter(b -> b.getEtat() == EtatBac.VIDE
-                        || couleurService.getModeTri() != tn.softsys.buanderie.entity.enums.ModeTriCouleur.STRICT
-                        || couleurService.compatibles(b.getCouleurId(), linge.getCouleurId()))
+                        || !triParametres.strict()
+                        || bacCompatible(b, linge))
                 .filter(b -> b.getEtat() == EtatBac.VIDE
                         || (b.getEtat() == EtatBac.EN_TRI && groupeDuBac(b) == groupeLinge))
                 .sorted(Comparator
@@ -158,6 +199,65 @@ public class TriService {
                         .thenComparing(b -> b.getPoids() == null ? 0.0 : b.getPoids()))
                 .map(this::versDto)
                 .toList();
+    }
+
+    private boolean categorieCompatible(Bac bac, Linge linge) {
+        return bac.getCategorie() == null || linge.getCategorie() == null
+                || bac.getCategorie() == linge.getCategorie();
+    }
+
+    /** Compatibilité du bac avec les critères de tri actifs (catégorie, couleur). */
+    private boolean bacCompatible(Bac bac, Linge linge) {
+        var criteres = triParametres.getCriteres();
+        if (criteres.contains(tn.softsys.buanderie.entity.enums.CritereTri.CATEGORIE)
+                && !categorieCompatible(bac, linge)) {
+            return false;
+        }
+        return !criteres.contains(tn.softsys.buanderie.entity.enums.CritereTri.COULEUR)
+                || couleurService.compatibles(bac.getCouleurId(), linge.getCouleurId());
+    }
+
+    /** Bacs réceptionnés (non infectés) en attente de tri, avec le nombre de linges restants. */
+    @Transactional(readOnly = true)
+    public List<java.util.Map<String, Object>> bacsReceptionnes() {
+        return bacRepository.findByEtat(EtatBac.EN_RECEPTION).stream()
+                .filter(b -> b.getTypebac() != tn.softsys.buanderie.entity.enums.TypeBac.INFECTE)
+                .map(b -> {
+                    java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+                    m.put("id", b.getId());
+                    m.put("code", b.getCode());
+                    m.put("designation", b.getDesignation());
+                    m.put("nbLingesRestants", lingeRepository.findByBacId(b.getId()).size());
+                    return m;
+                })
+                .toList();
+    }
+
+    /** Contenu d'un bac réceptionné : les linges qui restent à trier. */
+    @Transactional(readOnly = true)
+    public java.util.Map<String, Object> detailBacReceptionne(String codeBac) {
+        Bac bac = trouverBac(codeBac);
+        List<Linge> linges = lingeRepository.findByBacId(bac.getId());
+        java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("id", bac.getId());
+        m.put("code", bac.getCode());
+        m.put("etat", bac.getEtat());
+        m.put("nbLingesRestants", linges.size());
+        m.put("linges", linges.stream().map(l -> {
+            java.util.Map<String, Object> x = new java.util.LinkedHashMap<>();
+            x.put("lingeId", l.getId());
+            x.put("codeBarre", l.getCodeBarre());
+            x.put("designation", l.getDesignation());
+            x.put("categorie", l.getCategorie());
+            x.put("etat", l.getEtat());
+            x.put("rfidTag", l.getRfidTag());
+            x.put("poids", l.getPoids());
+            x.put("groupeLavage", groupeDuLinge(l));
+            x.put("couleurId", l.getCouleurId());
+            x.put("couleurNom", couleurService.nom(l.getCouleurId()));
+            return x;
+        }).toList());
+        return m;
     }
 
     /** Type de collecte contrôlé seulement si le bac et le linge en ont un (linges/bacs CUBIX : null). */

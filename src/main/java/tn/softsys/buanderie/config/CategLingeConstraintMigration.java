@@ -24,7 +24,7 @@ public class CategLingeConstraintMigration {
                     FROM pg_constraint c
                     WHERE c.contype = 'c'
                       AND pg_get_constraintdef(c.oid) LIKE '%TAIE_OREILLER%'
-                      AND pg_get_constraintdef(c.oid) NOT LIKE '%CHAMP_OPERATOIRE%'
+                      AND pg_get_constraintdef(c.oid) NOT LIKE '%CHAMP_TABLE%'
                     """);
 
             for (Map<String, Object> ligne : contraintes) {

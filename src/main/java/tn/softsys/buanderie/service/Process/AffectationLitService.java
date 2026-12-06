@@ -31,6 +31,7 @@ public class AffectationLitService {
     private final ChambreLitReferentielService chambreLitService;
     private final ProfilExploitationService profilExploitationService;
     private final PersonnelRepository personnelRepository;
+    private final tn.softsys.buanderie.service.management.ModeleLitService modeleLitService;
 
     public Map<String, Object> scanChambre(String codeBarre, String matriculeAgent) {
         agentRepo.findByMatricule(matriculeAgent)
@@ -97,6 +98,8 @@ public class AffectationLitService {
 
         if (linge.getLitId() != null)
             throw new BusinessException("Linge déjà affecté au lit " + linge.getLitId());
+
+        modeleLitService.verifier(litId, linge);   // modèle de lit à respecter
 
         linge.setLitId(litId);
         linge.setChambreId(chambreId);

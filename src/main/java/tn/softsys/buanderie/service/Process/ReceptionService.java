@@ -104,7 +104,7 @@ public class ReceptionService {
                             "Réception bac " + bac.getCode()
                     );
 
-                    linge.setBac(null);
+                    // le linge reste dans le bac réceptionné jusqu'à son tri (le bac se libère quand il est vide)
                     lingeRepository.save(linge);
 
                     historiqueLingeRepository.save(
@@ -166,7 +166,7 @@ public class ReceptionService {
             } else {
                 linge.setTypeCollecte(TypeCollecte.INFECTE);
             }
-            linge.setBac(null);
+            // le linge reste rattaché à son bac réceptionné jusqu'au tri
 
             lingeRepository.save(linge);
 
@@ -349,7 +349,6 @@ public class ReceptionService {
                 });
     }
 
-    // interne regroupant le résultat de la réception (bacs blancs + sacs infectés).
     @Data @Builder
     @NoArgsConstructor
     @AllArgsConstructor

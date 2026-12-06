@@ -139,6 +139,8 @@ public class ChambreLitReferentielService {
                 .description(lit.getDescription())
                 .chambreId(CleReferentiel.cle(lit.getChambre()))
                 .infecte(profilExploitationService.circuitInfecteActif() && Boolean.TRUE.equals(lit.getInfecte()))
+                .etat(lit.getEtatExterne())
+                .modeleLitId(lit.getModeleLitId())
                 .build();
     }
 }
