@@ -18,7 +18,7 @@ public final class ModeleConnecteur {
             Referentiel.CHAMBRE, List.of(
                     "idExterne", "code", "codeBarre", "serviceId", "actif"),
             Referentiel.LIT, List.of(
-                    "idExterne", "chambreId", "code", "description", "type", "actif"),
+                    "idExterne", "chambreId", "code", "description", "type", "actif", "etat"),
             Referentiel.LIT_INFECTE, List.of(
                     "idExterne", "infecte"),
             Referentiel.ARSENAL, List.of(
@@ -156,6 +156,7 @@ public final class ModeleConnecteur {
                     champs.put("chambreId", "ChambreId");
                     champs.put("code", "Code");
                     champs.put("description", "Description");
+                    champs.put("etat", "Etat");
                 }
                 case STANDARD -> CHAMPS.get(Referentiel.LIT).forEach(c -> champs.put(c, c));
                 case PERSONNALISE -> {

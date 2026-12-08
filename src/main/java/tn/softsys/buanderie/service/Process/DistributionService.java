@@ -53,7 +53,6 @@ public class DistributionService {
 
     private static final String CLE_SERVICE_OBLIGATOIRE = "DISTRIB_SERVICE_OBLIGATOIRE";
 
-    /** Un linge rattaché à un service ne peut être distribué que dans ce service (défaut : non). */
     public boolean serviceObligatoire() {
         return Boolean.parseBoolean(param(CLE_SERVICE_OBLIGATOIRE, "false"));
     }
@@ -75,12 +74,10 @@ public class DistributionService {
                 .filter(v -> v != null && !v.isBlank()).orElse(defaut);
     }
 
-    /** Distribution au niveau chambre autorisée même en rattachement LIT ? (défaut : oui) */
     public boolean chambreEnModeLitActive() {
         return Boolean.parseBoolean(param(CLE_CHAMBRE_EN_LIT, "true"));
     }
 
-    /** Catégories autorisées au niveau chambre en mode LIT (vide = toutes). */
     public List<String> categoriesChambre() {
         String v = param(CLE_CHAMBRE_CATEGORIES, "");
         if (v.isBlank()) return List.of();

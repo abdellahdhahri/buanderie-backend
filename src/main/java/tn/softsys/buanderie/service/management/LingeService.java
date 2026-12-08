@@ -286,7 +286,6 @@ public class LingeService {
     private LingeDTO toDTO(Linge linge) {
         return LingeDTO.builder()
                 .id(linge.getId())
-                .designation(linge.getDesignation())
                 .categorie(
                         linge.getCategorie() != null
                                 ? linge.getCategorie().name()
@@ -298,6 +297,7 @@ public class LingeService {
                 .etat(linge.getEtat())
                 .rfidTag(linge.getRfidTag())
                 .codebarre(linge.getCodeBarre())
+                .designation(linge.getDesignation())
 
                 .programmeLavage(linge.getProgrammeLavage())
                 .programmeSechage(linge.getProgrammeSechage())
@@ -307,11 +307,6 @@ public class LingeService {
                 .bacId(
                         linge.getBac() != null
                                 ? linge.getBac().getId()
-                                : null
-                )
-                .bacCode(
-                        linge.getBac() != null
-                                ? (linge.getBac().getCode() != null ? linge.getBac().getCode() : linge.getBac().getReference())
                                 : null
                 )
 
@@ -401,6 +396,11 @@ public class LingeService {
             } catch (IllegalArgumentException e) {
                 throw new BusinessException("Catégorie invalide: " + dto.getCategorie());
             }
+        }
+
+        if (dto.getCouleurId() != null && !dto.getCouleurId().equals(linge.getCouleurId())) {
+            linge.setCouleurId(dto.getCouleurId());
+            couleurService.appliquerGroupe(linge, dto.getCouleurId());   // le groupe de lavage suit la couleur
         }
 
         if (dto.getGroupeLavage() != null) {

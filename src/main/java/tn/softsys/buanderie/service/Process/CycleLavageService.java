@@ -179,8 +179,7 @@ public class CycleLavageService {
                 }
                 lingeRepository.saveAll(lingesBac);
 
-                bac.setEtat(EtatBac.VIDE);
-                bac.setPoids(null);
+                reinitialiserBacTri(bac);
                 bacRepository.save(bac);
             }
         }
@@ -379,11 +378,18 @@ public class CycleLavageService {
         lingeRepository.saveAll(linges);
 
         // Le linge est dans la machine : le bac de tri est libéré immédiatement.
+        reinitialiserBacTri(bac);
+        bacRepository.save(bac);
+    }
+
+    /** Un bac de tri libéré repart à zéro : état, poids, groupe de lavage, couleur et catégorie. */
+    private void reinitialiserBacTri(Bac bac) {
         bac.setEtat(EtatBac.VIDE);
         bac.setPoids(0.0);
         bac.setPoidsBalance(null);
         bac.setGroupeLavage(null);
-        bacRepository.save(bac);
+        bac.setCouleurId(null);
+        bac.setCategorie(null);
     }
 
     /**
@@ -403,10 +409,7 @@ public class CycleLavageService {
                         linges.add(l);
                     }
                 }
-                bacSource.setEtat(EtatBac.VIDE);
-                bacSource.setPoids(0.0);
-                bacSource.setPoidsBalance(null);
-                bacSource.setGroupeLavage(null);
+                reinitialiserBacTri(bacSource);
                 bacRepository.save(bacSource);
             }
         }
@@ -658,9 +661,7 @@ public class CycleLavageService {
         return cycle;
     }
 
-    /**
-     * Bac de déchargement scanné par l'agent : un bac de tri disponible (VIDE) et vide.
-     */
+
     private Bac resoudreBacDechargement(String codeBac, List<Bac> dejaUtilises) {
 
         if (codeBac == null || codeBac.isBlank()) {
@@ -753,7 +754,6 @@ public class CycleLavageService {
         bacRepository.save(bac);
     }
 
-    /** Programme de désinfection : DESINFECTION_INFECTE, sinon le premier de type DESINFECTION. */
     private ProgrammeLavage programmeDesinfection() {
         return programmeRepo.findByNom("DESINFECTION_INFECTE")
                 .or(() -> programmeRepo.findFirstByType(TypeProgramme.DESINFECTION))
@@ -761,7 +761,6 @@ public class CycleLavageService {
                         "Aucun programme de désinfection n'est défini (type DESINFECTION)."));
     }
 
-    /** Fin de désinfection : les linges deviennent LAVE, avec historique. */
     private void terminerLingesInfectes(List<Linge> linges, CycleLavage cycle, String origine, Long personnelIdSecours) {
         for (Linge linge : linges) {
             EtatLinge avant = linge.getEtat();

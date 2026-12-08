@@ -196,6 +196,15 @@ public class SynchronisationLitsService {
         d.type = limiter(connecteur.texte(element, champs.get("type")), 20);
         Boolean actif = booleen(connecteur.texte(element, champs.get("actif")));
         d.actif = actif == null || actif;
+        // anciennes configurations sans correspondance « etat » : champ CUBIX par défaut
+        String texteEtat = connecteur.texte(element, champs.getOrDefault("etat", "Etat"));
+        if (texteEtat != null) {
+            try {
+                d.etat = Integer.valueOf(texteEtat.trim());
+            } catch (NumberFormatException ignore) {
+                d.etat = null;
+            }
+        }
         return d;
     }
 
@@ -242,6 +251,7 @@ public class SynchronisationLitsService {
                         .type(d.type != null ? d.type.toUpperCase() : "SIMPLE")
                         .actif(d.actif)
                         .infecte(false)
+                        .etatExterne(d.etat)
                         .dateSynchro(maintenant)
                         .build());
                 crees++;
@@ -268,6 +278,10 @@ public class SynchronisationLitsService {
             }
             if (!Objects.equals(lit.getActif(), d.actif)) {
                 lit.setActif(d.actif);
+                modifie = true;
+            }
+            if (d.etat != null && !Objects.equals(lit.getEtatExterne(), d.etat)) {
+                lit.setEtatExterne(d.etat);
                 modifie = true;
             }
 
@@ -331,5 +345,6 @@ public class SynchronisationLitsService {
         private String description;
         private String type;
         private boolean actif;
+        private Integer etat;
     }
 }

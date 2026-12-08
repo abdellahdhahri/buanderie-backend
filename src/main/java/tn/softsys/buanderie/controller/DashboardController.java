@@ -14,6 +14,7 @@ import java.util.Map;
 public class DashboardController {
 
     private final AnalytiqueDashboardService service;
+    private final tn.softsys.buanderie.service.management.ModeleLitService modeleLitService;
 
     @GetMapping("/analytique")
     public ResponseEntity<Map<String, Object>> getDashboardComplet() {
@@ -53,12 +54,14 @@ public class DashboardController {
         return ResponseEntity.ok(service.getLingesReclames(type, categorie, q));
     }
 
+    /** Fréquence d'utilisation des produits de lavage sur les N derniers jours. */
     @GetMapping("/produits-frequence")
     public ResponseEntity<Map<String, Object>> getFrequenceProduits(
             @RequestParam(defaultValue = "30") int jours) {
         return ResponseEntity.ok(service.getFrequenceProduits(jours));
     }
 
+    /** Agents actifs : jours (1 = aujourd'hui), minutesActif = seuil pour « actif maintenant ». */
     @GetMapping("/agents-actifs")
     public ResponseEntity<Map<String, Object>> getAgentsActifs(
             @RequestParam(defaultValue = "1") int jours,
@@ -69,5 +72,12 @@ public class DashboardController {
     @GetMapping("/distribution")
     public ResponseEntity<Map<String, Object>> getDistribution() {
         return ResponseEntity.ok(service.getDistribution());
+    }
+
+    @GetMapping("/lits-occupes-incomplets")
+    public ResponseEntity<Map<String, Object>> getLitsOccupesIncomplets(
+            @RequestParam(required = false) Long chambreId) {
+        List<Map<String, Object>> lits = modeleLitService.litsIncomplets(chambreId, true);
+        return ResponseEntity.ok(Map.of("nombre", lits.size(), "lits", lits));
     }
 }

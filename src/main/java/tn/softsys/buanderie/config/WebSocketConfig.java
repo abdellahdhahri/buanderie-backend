@@ -31,7 +31,8 @@ public class WebSocketConfig
                 .setAllowedOrigins(
                         "http://localhost:8083",
                         "http://localhost:5173",
-                        "http://192.168.1.100:8083"
+                        "http://192.168.1.100:8083",
+                        "http://192.168.0.193:8081"
                 )
                 .withSockJS();
 

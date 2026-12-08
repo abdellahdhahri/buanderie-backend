@@ -20,7 +20,6 @@ import tn.softsys.buanderie.repository.BacRepository;
 import tn.softsys.buanderie.repository.CouleurLingeRepository;
 import tn.softsys.buanderie.repository.LingeRepository;
 
-/** Palette de couleurs paramétrable, affectation aux linges et réglage du tri par couleur. */
 @Service
 @RequiredArgsConstructor
 public class CouleurLingeService {
@@ -34,7 +33,6 @@ public class CouleurLingeService {
 
     private final Map<Long, CouleurLinge> cache = new ConcurrentHashMap<>();
 
-    // ------------------------------------------------------------------ palette
 
     @Transactional(readOnly = true)
     public List<CouleurLinge> lister(boolean seulementActives) {
@@ -68,7 +66,6 @@ public class CouleurLingeService {
         return repository.save(c);
     }
 
-    /** Une couleur utilisée n'est pas supprimée : il faut la désactiver. */
     @Transactional
     public void supprimer(Long id) {
         CouleurLinge c = repository.findById(id).orElseThrow(() -> new BusinessException("Couleur introuvable."));
@@ -82,7 +79,6 @@ public class CouleurLingeService {
         cache.clear();
     }
 
-    /** Couleur par id (avec cache) ou null. */
     public CouleurLinge parId(Long id) {
         if (id == null) {
             return null;
@@ -90,9 +86,7 @@ public class CouleurLingeService {
         return cache.computeIfAbsent(id, i -> repository.findById(i).orElse(null));
     }
 
-    // ------------------------------------------------------------------ affectation
 
-    /** Applique (ou retire, si couleurId est null) une couleur à une sélection de linges. */
     @Transactional
     public Map<String, Object> appliquer(List<Long> ids, Long couleurId) {
         if (ids == null || ids.isEmpty()) {
@@ -106,22 +100,38 @@ public class CouleurLingeService {
             }
         }
         List<Linge> linges = lingeRepository.findAllById(ids);
-        linges.forEach(l -> l.setCouleurId(couleurId));
+        linges.forEach(l -> {
+            l.setCouleurId(couleurId);
+            appliquerGroupe(l, couleurId);
+        });
         lingeRepository.saveAll(linges);
 
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("couleurId", couleurId);
         r.put("nbLinges", linges.size());
+        r.put("groupeLavage", couleurId == null ? null : String.valueOf(groupeDeduit(couleurId)));
         r.put("introuvables", ids.size() - linges.size());
         return r;
     }
 
-    // ------------------------------------------------------------------ tri
+    public tn.softsys.buanderie.entity.enums.GroupeLavage groupeDeduit(Long couleurId) {
+        CouleurLinge c = couleurId == null ? null : parId(couleurId);
+        if (c == null) {
+            return null;
+        }
+        return "BLANC".equalsIgnoreCase(c.getCode())
+                ? tn.softsys.buanderie.entity.enums.GroupeLavage.BLANC
+                : tn.softsys.buanderie.entity.enums.GroupeLavage.COULEUR;
+    }
 
-    /**
-     * Deux couleurs sont compatibles si elles sont identiques ou de la même famille de tri.
-     * Une couleur absente (linge ou bac) est toujours compatible.
-     */
+    public void appliquerGroupe(Linge linge, Long couleurId) {
+        var groupe = groupeDeduit(couleurId);
+        linge.setGroupeLavage(groupe != null ? groupe
+                : tn.softsys.buanderie.entity.enums.GroupeLavage.depuisDesignation(linge.getDesignation()));
+    }
+
+
+
     public boolean compatibles(Long couleurBac, Long couleurLinge) {
         if (couleurBac == null || couleurLinge == null || Objects.equals(couleurBac, couleurLinge)) {
             return true;
@@ -136,9 +146,7 @@ public class CouleurLingeService {
         return c == null ? null : c.getNom();
     }
 
-    // ------------------------------------------------------------------ outils
 
-    /** Palette de départ : crée seulement les couleurs manquantes. */
     @Transactional
     public void initialiserPalette() {
         String[][] base = {

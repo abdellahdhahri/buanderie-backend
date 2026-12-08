@@ -58,7 +58,7 @@ public class ModeleLitController {
         return service.validerDistribution(r.getLitId(), r.getChambreId());
     }
 
-    /** Distributions interrompues : lits commencés mais dont une ligne obligatoire manque. */
+    /** Lits avec modèle incomplets (une ligne obligatoire manque) : occupés ou distribution commencée. */
     @GetMapping("/lits-incomplets")
     public List<Map<String, Object>> litsIncomplets(@RequestParam(required = false) Long chambreId) {
         return service.litsIncomplets(chambreId);
@@ -66,7 +66,8 @@ public class ModeleLitController {
 
     @GetMapping("/parametres")
     public Map<String, Object> getParametres() {
-        return Map.of("mode", service.getMode(), "delaiMinutes", service.getDelaiMinutes());
+        return Map.of("mode", service.getMode(), "delaiMinutes", service.getDelaiMinutes(),
+                "supplementsAutorises", service.supplementsAutorises());
     }
 
     @PutMapping("/parametres")
@@ -77,7 +78,11 @@ public class ModeleLitController {
         if (corps.get("delaiMinutes") != null) {
             service.setDelaiMinutes(Integer.valueOf(String.valueOf(corps.get("delaiMinutes"))));
         }
-        return Map.of("mode", service.getMode(), "delaiMinutes", service.getDelaiMinutes());
+        if (corps.get("supplementsAutorises") != null) {
+            service.setSupplementsAutorises(Boolean.parseBoolean(String.valueOf(corps.get("supplementsAutorises"))));
+        }
+        return Map.of("mode", service.getMode(), "delaiMinutes", service.getDelaiMinutes(),
+                "supplementsAutorises", service.supplementsAutorises());
     }
 
     @Data

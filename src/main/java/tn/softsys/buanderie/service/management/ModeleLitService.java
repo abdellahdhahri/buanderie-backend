@@ -43,6 +43,9 @@ public class ModeleLitService {
 
     private static final String CLE_MODE = "MODELE_LIT_MODE";
     private static final String CLE_DELAI = "MODELE_LIT_DELAI_MIN";
+    private static final String CLE_SUPPLEMENTS = "MODELE_LIT_SUPPLEMENTS";
+    private final java.util.Map<Long, java.time.LocalDateTime> litsVusIncomplets =
+            new java.util.concurrent.ConcurrentHashMap<>();
     private final tn.softsys.buanderie.repository.HistoriqueLingeRepository historiqueRepository;
     private final tn.softsys.buanderie.service.Reporting.NotificationService notificationService;
     private final java.util.Set<Long> litsDejaSignales = java.util.concurrent.ConcurrentHashMap.newKeySet();
@@ -162,6 +165,7 @@ public class ModeleLitService {
             ligne.put("quantite", l.getQuantite());
             ligne.put("pose", pose);
             ligne.put("manque", manque);
+            ligne.put("supplement", Math.max(0, pose - l.getQuantite()));
             ligne.put("obligatoire", l.isObligatoire());
             lignes.add(ligne);
         }
@@ -170,6 +174,17 @@ public class ModeleLitService {
         r.put("modeleNom", m.getNom());
         r.put("composition", lignes);
         r.put("complet", complet);
+        // linges posés en plus, hors des catégories du modèle
+        java.util.Set<CategLinge> duModele = new java.util.HashSet<>();
+        ligneRepository.findByModeleIdOrderByCategorieAsc(modeleId).forEach(l -> duModele.add(l.getCategorie()));
+        List<Map<String, Object>> autres = new ArrayList<>();
+        poses.forEach((cat, nb) -> {
+            if (!duModele.contains(cat)) {
+                autres.add(Map.of("categorie", cat.name(), "pose", nb));
+            }
+        });
+        r.put("supplementsAutres", autres);
+        r.put("supplementsAutorises", supplementsAutorises());
         return r;
     }
 
@@ -190,6 +205,9 @@ public class ModeleLitService {
         if (m == null) {
             return;
         }
+        if (supplementsAutorises()) {
+            return;   // le modèle est un minimum : des linges en plus sont permis
+        }
         List<ModeleLitLigne> lignes = ligneRepository.findByModeleIdOrderByCategorieAsc(m.getId());
         String attendu = resume(lignes);
 
@@ -207,6 +225,21 @@ public class ModeleLitService {
     }
 
     // ------------------------------------------------------------------ fin de distribution
+
+    /** Linges en plus du modèle autorisés (quantité supérieure ou autres catégories) ? Oui par défaut. */
+    @Transactional(readOnly = true)
+    public boolean supplementsAutorises() {
+        return parametres.findById(CLE_SUPPLEMENTS).map(p -> !"false".equalsIgnoreCase(p.getValeur())).orElse(true);
+    }
+
+    @Transactional
+    public boolean setSupplementsAutorises(boolean autorise) {
+        var p = parametres.findById(CLE_SUPPLEMENTS).orElseGet(tn.softsys.buanderie.entity.ParametreApplication::new);
+        p.setCle(CLE_SUPPLEMENTS);
+        p.setValeur(String.valueOf(autorise));
+        parametres.save(p);
+        return autorise;
+    }
 
     /** AVERTIR ou STRICT (STRICT par défaut) : sévérité du contrôle des lignes obligatoires. */
     @Transactional(readOnly = true)
@@ -228,22 +261,22 @@ public class ModeleLitService {
         return m;
     }
 
-    /** Délai (minutes) avant de signaler un lit incomplet ; 0 désactive la notification. 60 par défaut. */
+    /** Délai (minutes) avant de signaler un lit occupé incomplet ; 0 = immédiat (défaut). */
     @Transactional(readOnly = true)
     public int getDelaiMinutes() {
         return parametres.findById(CLE_DELAI).map(p -> {
             try {
                 return Math.max(0, Integer.parseInt(p.getValeur()));
             } catch (NumberFormatException e) {
-                return 60;
+                return 0;
             }
-        }).orElse(60);
+        }).orElse(0);
     }
 
     @Transactional
     public int setDelaiMinutes(Integer minutes) {
         if (minutes == null || minutes < 0) {
-            throw new BusinessException("Le délai doit être un nombre de minutes supérieur ou égal à 0 (0 = désactivé).");
+            throw new BusinessException("Le délai doit être un nombre de minutes supérieur ou égal à 0 (0 = immédiat).");
         }
         var p = parametres.findById(CLE_DELAI).orElseGet(tn.softsys.buanderie.entity.ParametreApplication::new);
         p.setCle(CLE_DELAI);
@@ -258,6 +291,15 @@ public class ModeleLitService {
      */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> litsIncomplets(Long chambreId) {
+        return litsIncomplets(chambreId, false);
+    }
+
+    /**
+     * @param occupesSeulement true : seulement les lits occupés (état 2) ; un lit sans état connu est considéré
+     *                         occupé s'il a au moins un linge posé.
+     */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> litsIncomplets(Long chambreId, boolean occupesSeulement) {
         List<Map<String, Object>> resultat = new ArrayList<>();
         for (Lit lit : litRepository.findByModeleLitIdIsNotNull()) {
             Long cle = tn.softsys.buanderie.service.referentiel.CleReferentiel.cle(lit);
@@ -267,8 +309,9 @@ public class ModeleLitService {
                 continue;
             }
             List<Linge> poses = lingeRepository.findByLitIdInAndEtat(List.of(cle), EtatLinge.LIVRE);
-            if (poses.isEmpty()) {
-                continue;   // distribution pas commencée
+            boolean occupe = lit.getEtatExterne() != null ? lit.getEtatExterne() == 2 : !poses.isEmpty();
+            if (occupesSeulement ? !occupe : (!occupe && poses.isEmpty())) {
+                continue;   // lit libre sans distribution commencée
             }
             Map<String, Object> compo = composition(cle, lit.getModeleLitId());
             if (compo == null) {
@@ -287,38 +330,42 @@ public class ModeleLitService {
             r.put("codeLit", lit.getCode());
             r.put("chambreId", chambreCle);
             r.put("codeChambre", lit.getChambre() == null ? null : lit.getChambre().getCode());
-            r.put("codeBarreChambre", lit.getChambre() == null ? null : lit.getChambre().getCodeBarre());
             r.put("modeleNom", compo.get("modeleNom"));
             r.put("manquants", manquants);
-            r.put("dernierePose", historiqueRepository.dernierePose(poses.stream().map(Linge::getId).toList()));
+            r.put("occupe", occupe);
+            r.put("nbPoses", poses.size());
+            r.put("dernierePose", poses.isEmpty() ? null
+                    : historiqueRepository.dernierePose(poses.stream().map(Linge::getId).toList()));
             resultat.add(r);
         }
         return resultat;
     }
 
     /** Signale (une fois par lit) les distributions interrompues depuis plus que le délai configuré. */
-    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 300_000, initialDelay = 120_000)
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 60_000, initialDelay = 60_000)
     @Transactional(readOnly = true)
     public void signalerLitsIncomplets() {
-        int delai = getDelaiMinutes();
-        if (delai <= 0) {
-            return;
-        }
+        int delai = getDelaiMinutes();   // 0 = notification immédiate
         java.time.LocalDateTime limite = java.time.LocalDateTime.now().minusMinutes(delai);
-        List<Map<String, Object>> incomplets = litsIncomplets(null);
+        List<Map<String, Object>> incomplets = litsIncomplets(null, true);   // lits occupés avec modèle incomplet
         Set<Long> actuels = new java.util.HashSet<>();
         for (Map<String, Object> r : incomplets) {
             Long litId = (Long) r.get("litId");
             actuels.add(litId);
             java.time.LocalDateTime derniere = (java.time.LocalDateTime) r.get("dernierePose");
-            if (derniere != null && derniere.isBefore(limite) && litsDejaSignales.add(litId)) {
+            // aucun linge posé : on compte le délai depuis la première détection du lit occupé incomplet
+            if (derniere == null) {
+                derniere = litsVusIncomplets.computeIfAbsent(litId, k -> java.time.LocalDateTime.now());
+            }
+            if ((delai == 0 || derniere.isBefore(limite)) && litsDejaSignales.add(litId)) {
                 notificationService.notifierEcartReception("Distribution de lit incomplète",
-                        "Lit " + r.get("codeLit") + " (modèle " + r.get("modeleNom") + ") : il manque "
-                                + String.join(", ", (List<String>) r.get("manquants")) + " depuis plus de " + delai + " min.",
+                        "Lit " + r.get("codeLit") + " (modèle " + r.get("modeleNom") + ") occupé : il manque "
+                                + String.join(", ", (List<String>) r.get("manquants")) + (delai > 0 ? " depuis plus de " + delai + " min" : "") + ".",
                         null);
             }
         }
-        litsDejaSignales.retainAll(actuels);   // un lit complété pourra être signalé à nouveau plus tard
+        litsDejaSignales.retainAll(actuels);
+        litsVusIncomplets.keySet().retainAll(actuels);   // un lit complété pourra être signalé à nouveau plus tard
     }
 
     /**
