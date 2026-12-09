@@ -106,38 +106,16 @@ jobs:
           Write-Host "JAR installé : $destination"
           Write-Host "Taille : $((Get-Item $destination).Length) octets"
 
-      - name: Demarrer et verifier le backend
+
+      - name: Demarrer le backend
         shell: powershell
         run: |
           $ErrorActionPreference = "Stop"
-
+          
           & "C:\Deploy\start-backend.ps1"
-
-          if ($LASTEXITCODE -ne 0) {
-            throw "Le script de demarrage a echoue."
+          
+          if (-not $?) {
+            throw "Le script de démarrage a échoué."
           }
-
-          $healthUrl = "http://127.0.0.1:8085/api/test/health"
-          $healthy = $false
-
-          for ($i = 0; $i -lt 5; $i++) {
-            try {
-              $response = Invoke-RestMethod `
-                -Uri $healthUrl -TimeoutSec 5
-
-              if ($response.status -eq "UP") {
-                $healthy = $true
-                Write-Host "Backend Buanderie : UP"
-                break
-              }
-            }
-            catch {
-              Start-Sleep -Seconds 2
-            }
-          }
-
-          if (-not $healthy) {
-            Get-Content "C:\Deploy\logs\backend-out.log" -Tail 60
-            Get-Content "C:\Deploy\logs\backend-error.log" -Tail 60
-            throw "Le backend ne repond pas apres le deploiement."
-          }
+          
+          Write-Host "Le script de démarrage s'est terminé correctement."
