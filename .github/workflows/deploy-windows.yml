@@ -1,4 +1,3 @@
-
 name: Deploy Buanderie Backend
 
 on:
@@ -27,6 +26,7 @@ jobs:
         shell: cmd
         run: |
           java -version
+          if errorlevel 1 exit /b 1
           mvn -version
           if errorlevel 1 exit /b 1
 
@@ -34,11 +34,19 @@ jobs:
         shell: cmd
         run: mvn clean package
 
-      - name: Copier le JAR vers le dossier de production
+      - name: Verifier et installer le nouveau JAR
         shell: powershell
         run: |
           $ErrorActionPreference = "Stop"
+
           $target = Join-Path $env:GITHUB_WORKSPACE "target"
+          $dir = "C:\Deploy"
+          $destination = Join-Path $dir "buanderie-backend.jar"
+          $newJar = Join-Path $dir "buanderie-backend.jar.new"
+
+          if (-not (Test-Path (Join-Path $dir ".env.prod"))) {
+            throw "Le fichier C:\Deploy\.env.prod est absent."
+          }
 
           $jars = @(
             Get-ChildItem $target -Filter "*.jar" -File |
@@ -51,28 +59,85 @@ jobs:
           )
 
           if ($jars.Count -ne 1) {
-            throw "Un seul JAR executable doit etre present dans target."
+            throw "Un seul JAR executable est attendu dans target."
           }
 
-          $dir = "C:\Deploy"
+          Copy-Item $jars[0].FullName $newJar -Force
 
-          if (-not (Test-Path (Join-Path $dir ".env.prod"))) {
-            throw ".env.prod est absent du dossier de production."
+          if ((Get-Item $newJar).Length -le 0) {
+            throw "Le nouveau JAR est vide."
           }
 
-          Copy-Item $jars[0].FullName `
-            (Join-Path $dir "buanderie-backend.jar.new") -Force
+          # Le backend doit être arrêté avant le remplacement.
+          $listener = Get-NetTCPConnection `
+            -LocalPort 8085 -State Listen `
+            -ErrorAction SilentlyContinue
 
-          Move-Item `
-            (Join-Path $dir "buanderie-backend.jar.new") `
-            (Join-Path $dir "buanderie-backend.jar") -Force
+          if ($listener) {
+            $pids = @($listener | Select-Object -ExpandProperty OwningProcess -Unique)
+            foreach ($processId in $pids) {
+              $proc = Get-CimInstance Win32_Process `
+                -Filter "ProcessId = $processId"
 
-      - name: Demarrer le backend
+              if ($proc -and
+                  $proc.CommandLine -match 'buanderie-backend\.jar|BuanderieApplication') {
+                Stop-Process -Id $processId -Force
+              }
+              else {
+                throw "Le port 8085 est utilisé par un autre processus : PID $processId. Arrêt annulé."
+              }
+            }
+
+            $deadline = (Get-Date).AddSeconds(20)
+            do {
+              Start-Sleep -Seconds 1
+              $listener = Get-NetTCPConnection `
+                -LocalPort 8085 -State Listen `
+                -ErrorAction SilentlyContinue
+            } while ($listener -and (Get-Date) -lt $deadline)
+
+            if ($listener) {
+              throw "Le port 8085 est toujours utilisé après l'arrêt."
+            }
+          }
+
+          Move-Item $newJar $destination -Force
+
+          Write-Host "JAR installé : $destination"
+          Write-Host "Taille : $((Get-Item $destination).Length) octets"
+
+      - name: Demarrer et verifier le backend
         shell: powershell
         run: |
-          & powershell.exe -NoProfile -ExecutionPolicy Bypass `
-            -File "C:\Deploy\start-backend.ps1"
+          $ErrorActionPreference = "Stop"
+
+          & "C:\Deploy\start-backend.ps1"
 
           if ($LASTEXITCODE -ne 0) {
             throw "Le script de demarrage a echoue."
+          }
+
+          $healthUrl = "http://127.0.0.1:8085/api/test/health"
+          $healthy = $false
+
+          for ($i = 0; $i -lt 5; $i++) {
+            try {
+              $response = Invoke-RestMethod `
+                -Uri $healthUrl -TimeoutSec 5
+
+              if ($response.status -eq "UP") {
+                $healthy = $true
+                Write-Host "Backend Buanderie : UP"
+                break
+              }
+            }
+            catch {
+              Start-Sleep -Seconds 2
+            }
+          }
+
+          if (-not $healthy) {
+            Get-Content "C:\Deploy\logs\backend-out.log" -Tail 60
+            Get-Content "C:\Deploy\logs\backend-error.log" -Tail 60
+            throw "Le backend ne repond pas apres le deploiement."
           }
