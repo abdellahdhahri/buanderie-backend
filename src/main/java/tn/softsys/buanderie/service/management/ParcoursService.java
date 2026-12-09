@@ -245,7 +245,8 @@ public class ParcoursService {
             if (!vus.add(precedente)) {
                 continue;
             }
-            etats.add(precedente.getEtatProduit());
+            // après la livraison (remise), le linge est rangé à l'arsenal : l'étape suivante le voit à l'état STOCKE
+            etats.add(precedente == CodeEtape.LIVRAISON ? EtatLinge.STOCKE : precedente.getEtatProduit());
             if (!graphe.estActive(precedente)) {
                 collecterEtats(precedente, graphe, etats, vus);
             }

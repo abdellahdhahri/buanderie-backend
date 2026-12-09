@@ -30,7 +30,7 @@ public interface LingeBloqueRepository extends Repository<Linge, Long> {
                    l.serviceId, MAX(rl.dateScan), l.dateCreation
             FROM RemiseLingeLinge rl
             JOIN rl.linge l
-            WHERE l.etat = tn.softsys.buanderie.entity.enums.EtatLinge.LIVRE
+            WHERE l.etat = tn.softsys.buanderie.entity.enums.EtatLinge.EN_TRANSPORT
               AND rl.dateRangement IS NULL
             GROUP BY l.id, l.codeBarre, l.designation, l.categorie, l.etat,
                      l.serviceId, l.dateCreation

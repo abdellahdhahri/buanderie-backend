@@ -489,9 +489,9 @@ public class RemiseLingeService {
                         )
                 );
 
-        if (linge.getEtat() == EtatLinge.LIVRE) {
+        if (linge.getEtat() == EtatLinge.LIVRE || linge.getEtat() == EtatLinge.EN_TRANSPORT) {
             throw new RuntimeException(
-                    "Ce linge est déjà livré : " + codeBarre
+                    "Ce linge est déjà remis ou livré : " + codeBarre
             );
         }
 
@@ -535,7 +535,7 @@ public class RemiseLingeService {
         EtatLinge etatAvant = linge.getEtat();
         Long emplacementAvant = linge.getArsenalEmplacementID();
 
-        linge.setEtat(EtatLinge.LIVRE);
+        linge.setEtat(EtatLinge.EN_TRANSPORT);   // remis à l'agent de collecte : en route vers l'arsenal
         linge.setArsenalEmplacementID(null);
         linge.setEtagereId(null);
         lingeRepository.save(linge);
@@ -543,7 +543,7 @@ public class RemiseLingeService {
         historiqueRepo.save(HistoriqueLinge.builder()
                 .linge(linge)
                 .etatAvant(etatAvant)
-                .etatApres(EtatLinge.LIVRE)
+                .etatApres(EtatLinge.EN_TRANSPORT)
                 .personnelId(remise.getPersonnelId())
                 .typeOperation(TypeOperation.LIVRAISON)
                 .dateOperation(LocalDateTime.now())
@@ -615,9 +615,10 @@ public class RemiseLingeService {
             );
         }
 
-        if (linge.getEtat() != EtatLinge.LIVRE) {
+        // LIVRE : anciennes remises, faites avant l'état EN_TRANSPORT
+        if (linge.getEtat() != EtatLinge.EN_TRANSPORT && linge.getEtat() != EtatLinge.LIVRE) {
             throw new RuntimeException(
-                    "Le linge " + codeBarre + " n'est plus à l'état LIVRE ("
+                    "Le linge " + codeBarre + " n'est plus à l'état EN_TRANSPORT ("
                             + linge.getEtat() + ") : sa remise ne peut plus être annulée."
             );
         }

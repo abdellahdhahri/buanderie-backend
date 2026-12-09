@@ -145,6 +145,9 @@ public class SuiviStockService {
         if (etat == EtatLinge.STOCKE) {
             return enArsenal ? ZoneStock.OFFICE : ZoneStock.STOCK_NON_RANGE;
         }
+        if (etat == EtatLinge.EN_TRANSPORT) {
+            return ZoneStock.A_RANGER;   // remis à l'agent de collecte, pas encore rangé à l'arsenal
+        }
         if (etat == EtatLinge.LIVRE || etat == EtatLinge.PROPRE) {
             if (avecPorteur) {
                 return ZoneStock.PORTEURS;
@@ -170,7 +173,8 @@ public class SuiviStockService {
         return switch (zone) {
             case OFFICE, STOCK_NON_RANGE -> EnumSet.of(EtatLinge.STOCKE);
             case CHAMBRES -> EnumSet.of(EtatLinge.LIVRE, EtatLinge.PROPRE);
-            case PORTEURS, A_RANGER -> EnumSet.of(EtatLinge.LIVRE);
+            case PORTEURS -> EnumSet.of(EtatLinge.LIVRE);
+            case A_RANGER -> EnumSet.of(EtatLinge.LIVRE, EtatLinge.EN_TRANSPORT);
             case SALE -> ETATS_SALE;
             case CIRCUIT_BUANDERIE -> ETATS_CIRCUIT;
             case PERTES -> ETATS_PERTES;

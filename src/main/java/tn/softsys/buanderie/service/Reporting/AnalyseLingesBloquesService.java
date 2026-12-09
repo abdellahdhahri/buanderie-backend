@@ -30,7 +30,6 @@ import tn.softsys.buanderie.repository.SeuilEtatLingeRepository;
 @RequiredArgsConstructor
 public class AnalyseLingesBloquesService {
 
-    /** Seuils créés automatiquement au premier usage (en heures). */
     private static final Map<EtatLinge, Integer> SEUILS_PAR_DEFAUT = new EnumMap<>(EtatLinge.class);
 
     static {
@@ -46,17 +45,14 @@ public class AnalyseLingesBloquesService {
         SEUILS_PAR_DEFAUT.put(EtatLinge.INFECTE_EN_LAVAGE, 4);
         SEUILS_PAR_DEFAUT.put(EtatLinge.INFECTE_LAVE, 12);
         SEUILS_PAR_DEFAUT.put(EtatLinge.INFECTE_ECART, 24);
-        // LIVRE : uniquement les linges remis non rangés à l'arsenal (pas ceux sur un lit)
-        SEUILS_PAR_DEFAUT.put(EtatLinge.LIVRE, 12);
+        // EN_TRANSPORT : linges remis à l'agent de collecte mais pas encore rangés à l'arsenal
+        SEUILS_PAR_DEFAUT.put(EtatLinge.EN_TRANSPORT, 12);
     }
 
     private final LingeBloqueRepository lingeBloqueRepository;
     private final SeuilEtatLingeRepository seuilRepository;
     private final NotificationService notificationService;
 
-    // ------------------------------------------------------------------
-    // Analyse planifiée
-    // ------------------------------------------------------------------
 
     @Scheduled(
             cron = "${buanderie.analyse.linges-bloques.cron:0 */30 * * * *}",
@@ -89,9 +85,7 @@ public class AnalyseLingesBloquesService {
         return resume;
     }
 
-    // ------------------------------------------------------------------
-    // Rapport (tableau de bord)
-    // ------------------------------------------------------------------
+
 
     @Transactional
     public Map<String, Object> getRapport(EtatLinge etat, Long serviceId, int page, int size) {
@@ -109,9 +103,7 @@ public class AnalyseLingesBloquesService {
         return rapport;
     }
 
-    // ------------------------------------------------------------------
-    // Seuils configurables
-    // ------------------------------------------------------------------
+
 
     @Transactional
     public List<SeuilEtatLinge> getSeuils() {
@@ -144,14 +136,26 @@ public class AnalyseLingesBloquesService {
         return seuilRepository.save(seuil);
     }
 
-    // ------------------------------------------------------------------
-    // Interne
-    // ------------------------------------------------------------------
+
 
     private void initialiserSeuilsManquants() {
-        Set<EtatLinge> existants = seuilRepository.findAll().stream()
+        Set<EtatLinge> existants = new java.util.HashSet<>(seuilRepository.findAll().stream()
                 .map(SeuilEtatLinge::getEtat)
-                .collect(Collectors.toSet());
+                .collect(Collectors.toSet()));
+
+        // Ancien seuil « LIVRE » (remis non rangés) : repris pour l'état EN_TRANSPORT
+        seuilRepository.findByEtat(EtatLinge.LIVRE).ifPresent(ancien -> {
+            if (!existants.contains(EtatLinge.EN_TRANSPORT)) {
+                seuilRepository.save(SeuilEtatLinge.builder()
+                        .etat(EtatLinge.EN_TRANSPORT)
+                        .dureeMaxHeures(ancien.getDureeMaxHeures())
+                        .actif(ancien.getActif())
+                        .build());
+                existants.add(EtatLinge.EN_TRANSPORT);
+            }
+            seuilRepository.delete(ancien);
+            existants.remove(EtatLinge.LIVRE);
+        });
 
         SEUILS_PAR_DEFAUT.forEach((etat, heures) -> {
             if (!existants.contains(etat)) {
@@ -191,9 +195,9 @@ public class AnalyseLingesBloquesService {
         LocalDateTime maintenant = LocalDateTime.now();
         List<Map<String, Object>> bloques = new ArrayList<>();
 
-        // Linges dans les états du circuit (hors LIVRE)
+        // Linges dans les états du circuit (hors EN_TRANSPORT, traité à part, et LIVRE)
         Set<EtatLinge> etatsCircuit = seuils.keySet().stream()
-                .filter(e -> e != EtatLinge.LIVRE)
+                .filter(e -> e != EtatLinge.EN_TRANSPORT && e != EtatLinge.LIVRE)
                 .collect(Collectors.toSet());
 
         List<Object[]> lignes = new ArrayList<>();
@@ -201,7 +205,7 @@ public class AnalyseLingesBloquesService {
             lignes.addAll(lingeBloqueRepository.findLingesParEtats(etatsCircuit));
         }
         // Linges remis mais non rangés : seul le rangement (STOCKE) lève le doute
-        if (seuils.containsKey(EtatLinge.LIVRE)) {
+        if (seuils.containsKey(EtatLinge.EN_TRANSPORT)) {
             lignes.addAll(lingeBloqueRepository.findLingesLivresNonRanges());
         }
 
@@ -240,7 +244,7 @@ public class AnalyseLingesBloquesService {
             linge.put("seuilHeures", seuil);
             linge.put("retardHeures", heures - seuil);
             // Remis mais jamais rangé : peut être un linge manquant
-            boolean manquantPossible = etat == EtatLinge.LIVRE;
+            boolean manquantPossible = etat == EtatLinge.EN_TRANSPORT;
             linge.put("typeAlerte", manquantPossible ? "MANQUANT_POSSIBLE" : "BLOQUE");
             linge.put("manquantPossible", manquantPossible);
             bloques.add(linge);

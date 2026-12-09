@@ -1,0 +1,16 @@
+
+name: Deploy Buanderie Backend
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-runner:
+    runs-on: self-hosted
+    steps:
+      - name: Verifier le runner
+        run: echo "Le runner Windows fonctionne correctement"
+        shell: cmd

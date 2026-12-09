@@ -496,7 +496,7 @@ public class AnalytiqueDashboardService {
         Set<EtatLinge> circuit = new LinkedHashSet<>(List.of(
                 EtatLinge.COLLECTE, EtatLinge.RECEPTION, EtatLinge.EN_TRI,
                 EtatLinge.EN_LAVAGE, EtatLinge.LAVE,
-                EtatLinge.EN_SECHAGE, EtatLinge.SECHE, EtatLinge.PLIE));
+                EtatLinge.EN_SECHAGE, EtatLinge.SECHE, EtatLinge.PLIE, EtatLinge.EN_TRANSPORT));
         circuit.removeAll(etatsDisponibles());
         return circuit;
     }
@@ -510,7 +510,8 @@ public class AnalytiqueDashboardService {
             case SECHAGE -> Set.of(EtatLinge.EN_SECHAGE, EtatLinge.SECHE);
             case PLIAGE -> Set.of(EtatLinge.PLIE);
             case STOCKAGE -> Set.of(EtatLinge.STOCKE);
-            case LIVRAISON, DISTRIBUTION -> Set.of(EtatLinge.LIVRE);
+            case LIVRAISON -> Set.of(EtatLinge.EN_TRANSPORT);
+            case DISTRIBUTION -> Set.of(EtatLinge.LIVRE);
         };
     }
 

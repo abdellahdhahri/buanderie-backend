@@ -106,6 +106,36 @@ public class CycleLavageController {
         return ResponseEntity.ok(cycle);
     }
 
+    /**
+     * Deuxième lavage : relance les linges associés à un cycle terminé dans un nouveau cycle.
+     * Produits optionnels (codes-barres ou identifiants), programme optionnel (sinon celui du cycle d'origine).
+     */
+    @PostMapping("/cycles/{cycleId}/relancer")
+    public ResponseEntity<CycleLavage> relancerCycle(
+            @PathVariable Long cycleId,
+            @RequestParam String codeMachine,
+            @RequestParam String matriculeAgent,
+            @RequestParam(required = false) Long programmeId,
+            @RequestParam(required = false) List<String> codesProduits,
+            @RequestParam(required = false) List<Long> produitIds
+    ) {
+        java.util.List<tn.softsys.buanderie.entity.ProduitNettoyage> produits = new java.util.ArrayList<>();
+        if (produitIds != null && !produitIds.isEmpty()) {
+            produits.addAll(produitService.verifier(produitIds));
+        }
+        if (codesProduits != null) {
+            for (String code : codesProduits) {
+                var p = produitService.getParCode(code);
+                if (produits.stream().noneMatch(x -> x.getId().equals(p.getId()))) {
+                    produits.add(p);
+                }
+            }
+        }
+        CycleLavage cycle = cycleService.relancerCycle(cycleId, codeMachine, matriculeAgent, programmeId);
+        produitService.associer(cycle, produits);
+        return ResponseEntity.ok(cycle);
+    }
+
     /** Produits de nettoyage utilisés dans ce cycle. */
     @GetMapping("/cycles/{id}/produits")
     public ResponseEntity<List<tn.softsys.buanderie.entity.ProduitNettoyage>> produitsDuCycle(@PathVariable Long id) {

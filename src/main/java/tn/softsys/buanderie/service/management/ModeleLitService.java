@@ -28,7 +28,6 @@ import tn.softsys.buanderie.repository.ModeleLitLigneRepository;
 import tn.softsys.buanderie.repository.ModeleLitRepository;
 import tn.softsys.buanderie.service.referentiel.ChambreLitReferentielService;
 
-/** Modèles de lit (composition de linge) : paramétrage, affectation aux lits et contrôle à la distribution. */
 @Service
 @RequiredArgsConstructor
 public class ModeleLitService {
@@ -50,7 +49,6 @@ public class ModeleLitService {
     private final tn.softsys.buanderie.service.Reporting.NotificationService notificationService;
     private final java.util.Set<Long> litsDejaSignales = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-    // ------------------------------------------------------------------ paramétrage
 
     @Transactional(readOnly = true)
     public List<ModeleLitDTO> lister(boolean seulementActifs) {
@@ -109,9 +107,7 @@ public class ModeleLitService {
         modeleRepository.delete(m);
     }
 
-    // ------------------------------------------------------------------ affectation
 
-    /** Affecte (ou retire, si modeleId est null) un modèle à des lits et/ou à toutes les lits de chambres. */
     @Transactional
     public Map<String, Object> affecter(List<Long> litIds, List<Long> chambreIds, Long modeleId) {
         if (modeleId != null) {
@@ -141,9 +137,7 @@ public class ModeleLitService {
         return r;
     }
 
-    // ------------------------------------------------------------------ distribution
 
-    /** Composition du lit : ce qui est attendu, posé et manquant (null si le lit n'a pas de modèle). */
     @Transactional(readOnly = true)
     public Map<String, Object> composition(Long litCle, Long modeleId) {
         if (modeleId == null) {
@@ -188,10 +182,6 @@ public class ModeleLitService {
         return r;
     }
 
-    /**
-     * Refuse le linge si le lit a un modèle et que la catégorie n'y figure pas ou que sa quantité est atteinte.
-     * Un lit sans modèle n'a aucune restriction.
-     */
     @Transactional(readOnly = true)
     public void verifier(Long litCle, Linge linge) {
         if (litCle == null || linge == null) {
@@ -206,7 +196,7 @@ public class ModeleLitService {
             return;
         }
         if (supplementsAutorises()) {
-            return;   // le modèle est un minimum : des linges en plus sont permis
+            return;
         }
         List<ModeleLitLigne> lignes = ligneRepository.findByModeleIdOrderByCategorieAsc(m.getId());
         String attendu = resume(lignes);
@@ -224,9 +214,7 @@ public class ModeleLitService {
         }
     }
 
-    // ------------------------------------------------------------------ fin de distribution
 
-    /** Linges en plus du modèle autorisés (quantité supérieure ou autres catégories) ? Oui par défaut. */
     @Transactional(readOnly = true)
     public boolean supplementsAutorises() {
         return parametres.findById(CLE_SUPPLEMENTS).map(p -> !"false".equalsIgnoreCase(p.getValeur())).orElse(true);
@@ -241,7 +229,6 @@ public class ModeleLitService {
         return autorise;
     }
 
-    /** AVERTIR ou STRICT (STRICT par défaut) : sévérité du contrôle des lignes obligatoires. */
     @Transactional(readOnly = true)
     public String getMode() {
         return parametres.findById(CLE_MODE).map(p -> "AVERTIR".equals(p.getValeur()) ? "AVERTIR" : "STRICT")
@@ -261,7 +248,6 @@ public class ModeleLitService {
         return m;
     }
 
-    /** Délai (minutes) avant de signaler un lit occupé incomplet ; 0 = immédiat (défaut). */
     @Transactional(readOnly = true)
     public int getDelaiMinutes() {
         return parametres.findById(CLE_DELAI).map(p -> {
@@ -285,23 +271,18 @@ public class ModeleLitService {
         return minutes;
     }
 
-    /**
-     * Lits qui suivent un modèle, dont la distribution est commencée (au moins un linge posé) mais pas complète
-     * (une ligne obligatoire manque). Filtrables par chambre.
-     */
+
     @Transactional(readOnly = true)
     public List<Map<String, Object>> litsIncomplets(Long chambreId) {
         return litsIncomplets(chambreId, false);
     }
 
-    /**
-     * @param occupesSeulement true : seulement les lits occupés (état 2) ; un lit sans état connu est considéré
-     *                         occupé s'il a au moins un linge posé.
-     */
+
     @Transactional(readOnly = true)
     public List<Map<String, Object>> litsIncomplets(Long chambreId, boolean occupesSeulement) {
         List<Map<String, Object>> resultat = new ArrayList<>();
-        for (Lit lit : litRepository.findByModeleLitIdIsNotNull()) {
+        for (Lit lit : litRepository.findAll()) {
+            boolean aModele = lit.getModeleLitId() != null;
             Long cle = tn.softsys.buanderie.service.referentiel.CleReferentiel.cle(lit);
             Long chambreCle = lit.getChambre() == null ? null
                     : tn.softsys.buanderie.service.referentiel.CleReferentiel.cle(lit.getChambre());
@@ -310,18 +291,30 @@ public class ModeleLitService {
             }
             List<Linge> poses = lingeRepository.findByLitIdInAndEtat(List.of(cle), EtatLinge.LIVRE);
             boolean occupe = lit.getEtatExterne() != null ? lit.getEtatExterne() == 2 : !poses.isEmpty();
+            if (!aModele && !occupesSeulement) {
+                continue;   // l'écran des modèles ne liste que les lits qui suivent un modèle
+            }
             if (occupesSeulement ? !occupe : (!occupe && poses.isEmpty())) {
                 continue;   // lit libre sans distribution commencée
             }
-            Map<String, Object> compo = composition(cle, lit.getModeleLitId());
-            if (compo == null) {
-                continue;
+            Map<String, Object> compo = null;
+            List<String> manquants = new ArrayList<>();
+            if (aModele) {
+                compo = composition(cle, lit.getModeleLitId());
+                if (compo == null) {
+                    continue;
+                }
+                @SuppressWarnings("unchecked")
+                List<Map<String, Object>> lignes = (List<Map<String, Object>>) compo.get("composition");
+                manquants = lignes.stream()
+                        .filter(l -> Boolean.TRUE.equals(l.get("obligatoire")) && (int) l.get("manque") > 0)
+                        .map(l -> l.get("manque") + " " + l.get("categorie"))
+                        .collect(java.util.stream.Collectors.toList());
             }
-            @SuppressWarnings("unchecked")
-            List<Map<String, Object>> lignes = (List<Map<String, Object>>) compo.get("composition");
-            List<String> manquants = lignes.stream()
-                    .filter(l -> Boolean.TRUE.equals(l.get("obligatoire")) && (int) l.get("manque") > 0)
-                    .map(l -> l.get("manque") + " " + l.get("categorie")).toList();
+            // Lit occupé sans aucun linge posé : toujours signalé, avec ou sans modèle
+            if (occupesSeulement && occupe && poses.isEmpty() && manquants.isEmpty()) {
+                manquants.add("aucun linge posé");
+            }
             if (manquants.isEmpty()) {
                 continue;
             }
@@ -330,7 +323,7 @@ public class ModeleLitService {
             r.put("codeLit", lit.getCode());
             r.put("chambreId", chambreCle);
             r.put("codeChambre", lit.getChambre() == null ? null : lit.getChambre().getCode());
-            r.put("modeleNom", compo.get("modeleNom"));
+            r.put("modeleNom", compo == null ? null : compo.get("modeleNom"));
             r.put("manquants", manquants);
             r.put("occupe", occupe);
             r.put("nbPoses", poses.size());
@@ -341,7 +334,6 @@ public class ModeleLitService {
         return resultat;
     }
 
-    /** Signale (une fois par lit) les distributions interrompues depuis plus que le délai configuré. */
     @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 60_000, initialDelay = 60_000)
     @Transactional(readOnly = true)
     public void signalerLitsIncomplets() {
@@ -358,9 +350,14 @@ public class ModeleLitService {
                 derniere = litsVusIncomplets.computeIfAbsent(litId, k -> java.time.LocalDateTime.now());
             }
             if ((delai == 0 || derniere.isBefore(limite)) && litsDejaSignales.add(litId)) {
-                notificationService.notifierEcartReception("Distribution de lit incomplète",
-                        "Lit " + r.get("codeLit") + " (modèle " + r.get("modeleNom") + ") occupé : il manque "
-                                + String.join(", ", (List<String>) r.get("manquants")) + (delai > 0 ? " depuis plus de " + delai + " min" : "") + ".",
+                List<String> manquants = (List<String>) r.get("manquants");
+                boolean sansLinge = Integer.valueOf(0).equals(r.get("nbPoses"));
+                String modele = r.get("modeleNom") == null ? "" : " (modèle " + r.get("modeleNom") + ")";
+                notificationService.notifierEcartReception(
+                        sansLinge ? "Lit occupé sans linge" : "Distribution de lit incomplète",
+                        "Lit " + r.get("codeLit") + modele + " occupé : "
+                                + (sansLinge ? "aucun linge posé" : "il manque " + String.join(", ", manquants))
+                                + (delai > 0 ? " depuis plus de " + delai + " min" : "") + ".",
                         null);
             }
         }
@@ -368,10 +365,7 @@ public class ModeleLitService {
         litsVusIncomplets.keySet().retainAll(actuels);   // un lit complété pourra être signalé à nouveau plus tard
     }
 
-    /**
-     * Validation de fin de distribution d'un lit ou d'une chambre : chaque lit qui suit un modèle doit avoir toutes
-     * ses lignes obligatoires complètes. En STRICT, un lit incomplet est refusé ; en AVERTIR, il est signalé.
-     */
+
     @Transactional(readOnly = true)
     public Map<String, Object> validerDistribution(Long litId, Long chambreId) {
         List<LitDto> lits = new ArrayList<>();
@@ -425,7 +419,6 @@ public class ModeleLitService {
         return reponse;
     }
 
-    // ------------------------------------------------------------------ outils
 
     private Map<CategLinge, Integer> compterPoses(Long litCle) {
         Map<CategLinge, Integer> poses = new EnumMap<>(CategLinge.class);

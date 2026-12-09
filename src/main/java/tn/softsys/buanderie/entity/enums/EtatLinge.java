@@ -19,6 +19,7 @@ public enum EtatLinge {
     INFECTE_LAVE,
     INFECTE_ECART,
     PROPRE,
-    MANQUANT
+    MANQUANT,
+    EN_TRANSPORT
 }
 

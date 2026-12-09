@@ -467,7 +467,7 @@ public class ReceptionArsenalService {
 
     /**
      * Annule le rangement en arsenal d'un linge : il retire l'étagère,
-     * repasse à l'état LIVRE et redevient « à ranger » pour sa remise.
+     * repasse à l'état EN_TRANSPORT et redevient « à ranger » pour sa remise.
      */
     @Transactional
     public Map<String, Object> annulerRangement(String codeLinge, String badgeAgent) {
@@ -491,7 +491,7 @@ public class ReceptionArsenalService {
         LocalDateTime maintenant = LocalDateTime.now();
 
         linge.setArsenalEmplacementID(null);
-        linge.setEtat(EtatLinge.LIVRE);
+        linge.setEtat(EtatLinge.EN_TRANSPORT);
         lingeRepository.save(linge);
 
         lien.setDateRangement(null);
@@ -502,7 +502,7 @@ public class ReceptionArsenalService {
                         .linge(linge)
                         .personnelId(personnelId)
                         .etatAvant(EtatLinge.STOCKE)
-                        .etatApres(EtatLinge.LIVRE)
+                        .etatApres(EtatLinge.EN_TRANSPORT)
                         .typeOperation(TypeOperation.CHANGEMENT_ETAT_LINGE)
                         .dateOperation(maintenant)
                         .observations("Annulation du rangement (emplacement " + ancienEmplacement

@@ -441,8 +441,7 @@ public class DistributionService {
         Collecte collecte = collecteRepo
                 .findFirstByServiceAndEtatCollecteNotOrderByDateCollecteAsc(
                         service.getId(), EtatCollecte.CLOTUREE)
-                .orElseThrow(() -> new RuntimeException(
-                        "Aucune collecte active pour ce service."));
+                .orElse(null);   // la collecte est facultative : sans collecte active, la distribution est créée sans elle
 
         return distributionRepo.save(Distribution.builder()
                 .personnelId(agent.getId())

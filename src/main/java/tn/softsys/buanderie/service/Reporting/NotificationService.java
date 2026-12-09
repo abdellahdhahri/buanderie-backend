@@ -199,7 +199,7 @@ public class NotificationService {
         String detail = parEtat.entrySet()
                 .stream()
                 .filter(e -> e.getValue() > 0)
-                .map(e -> ("LIVRE".equals(e.getKey())
+                .map(e -> ("EN_TRANSPORT".equals(e.getKey())
                         ? "livrés non rangés (manquants possibles)"
                         : e.getKey().toLowerCase().replace('_', ' ')) + " : " + e.getValue())
                 .collect(Collectors.joining(", "));

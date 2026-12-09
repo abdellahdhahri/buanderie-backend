@@ -497,6 +497,127 @@ public class CycleLavageService {
 //        lingeRepository.save(linge);
 //    }
 
+    // ------------------------------------------------------------------
+    //  DEUXIÈME LAVAGE : relance des linges d'un cycle terminé
+    // ------------------------------------------------------------------
+
+    /**
+     * Deuxième lavage : les linges associés à un cycle terminé (encore lavés, pas encore séchés)
+     * repartent dans un nouveau cycle. Le bac de déchargement est libéré dès le démarrage,
+     * et le lavage n'est compté qu'une seule fois pour la durée de vie du linge.
+     */
+    @Transactional
+    public CycleLavage relancerCycle(Long cycleId, String codeMachine, String matriculeAgent, Long programmeId) {
+        CycleLavage source = cycleRepo.findById(cycleId)
+                .orElseThrow(() -> new ResourceNotFoundException("Cycle non trouvé"));
+        if (source.getStatut() != StatutCycle.TERMINE) {
+            throw new BusinessException("Seul un cycle terminé peut être relancé. État actuel : " + source.getStatut());
+        }
+
+        Personnel agent = matriculeAgent == null ? null : personnelRepository.findByCodeBarre(matriculeAgent);
+        if (agent == null) {
+            throw new ResourceNotFoundException("Agent", "matricule", matriculeAgent);
+        }
+
+        Machine machine = machineRepo.findByCode(codeMachine);
+        if (machine == null) {
+            throw new ResourceNotFoundException("Machine", "code", codeMachine);
+        }
+        if (machine.getEtatTechnique() == tn.softsys.buanderie.entity.enums.EtatTechniqueMachine.EN_PANNE
+                || machine.getEtatTechnique() == tn.softsys.buanderie.entity.enums.EtatTechniqueMachine.EN_COURS_DE_REPARATION) {
+            throw new BusinessException("La machine " + codeMachine + " est en panne : démarrage impossible.");
+        }
+        if (machine.getEtatImmobilisation() != EtatImmobilisation.DISPONIBLE) {
+            throw new BusinessException("La machine " + codeMachine + " n'est pas disponible.");
+        }
+
+        List<Linge> linges = lingeRepository.findByCycleLavageId(cycleId).stream()
+                .filter(l -> l.getEtat() == EtatLinge.LAVE)
+                .collect(Collectors.toList());
+        if (linges.isEmpty()) {
+            throw new BusinessException("Aucun linge de ce cycle n'est disponible pour un deuxième lavage "
+                    + "(déjà séchés ou relancés).");
+        }
+
+        ProgrammeLavage programme = programmeId != null
+                ? programmeRepo.findById(programmeId)
+                  .orElseThrow(() -> new ResourceNotFoundException("Programme", "id", String.valueOf(programmeId)))
+                : source.getProgrammeLavage();
+
+        double poids = linges.stream().mapToDouble(l -> l.getPoids() == null ? 0.0 : l.getPoids()).sum();
+        if (poids <= 0 && source.getPoidsCharge() != null) {
+            poids = source.getPoidsCharge();
+        }
+        exigerCapacite(machine, poids);
+
+        CycleLavage cycle = cycleRepo.save(
+                CycleLavage.builder()
+                        .machine(machine)
+                        .programmeLavage(programme)
+                        .personnelId(agent.getId())
+                        .poidsCharge(poids)
+                        .dateDebut(LocalDateTime.now())
+                        .statut(StatutCycle.EN_COURS)
+                        .build());
+
+        // Bacs de déchargement d'où sortent les linges, avec le poids retiré de chacun
+        Map<Long, Bac> bacs = new java.util.LinkedHashMap<>();
+        Map<Long, Double> poidsRetire = new java.util.HashMap<>();
+        for (Linge linge : linges) {
+            if (linge.getBac() != null) {
+                bacs.putIfAbsent(linge.getBac().getId(), linge.getBac());
+                poidsRetire.merge(linge.getBac().getId(), linge.getPoids() == null ? 0.0 : linge.getPoids(), Double::sum);
+            }
+        }
+
+        for (Linge linge : linges) {
+            EtatLinge ancienEtat = linge.getEtat();
+            linge.setEtat(EtatLinge.EN_LAVAGE);
+            linge.setBac(null);
+            linge.setCycleLavageId(cycle.getId());
+            // le lavage a déjà été compté : la fin de ce cycle ajoute 1, le total n'augmente donc qu'une fois
+            linge.setNbLavage(Math.max(0, linge.getNbLavage() - 1));
+
+            historiqueLingeRepository.save(
+                    HistoriqueLinge.builder()
+                            .linge(linge)
+                            .etatAvant(ancienEtat)
+                            .etatApres(EtatLinge.EN_LAVAGE)
+                            .personnelId(agent.getId())
+                            .typeOperation(TypeOperation.DEMARRAGE_LAVAGE)
+                            .dateOperation(LocalDateTime.now())
+                            .observations("Deuxième lavage — cycle " + cycleId + " relancé")
+                            .build());
+        }
+        lingeRepository.saveAll(linges);
+
+        // Le bac de déchargement est libéré : vide, il repart à zéro
+        for (Bac bac : bacs.values()) {
+            if (lingeRepository.findByBacId(bac.getId()).isEmpty()) {
+                reinitialiserBacTri(bac);
+            } else if (bac.getPoids() != null) {
+                bac.setPoids(Math.max(0.0, bac.getPoids() - poidsRetire.getOrDefault(bac.getId(), 0.0)));
+            }
+            bacRepository.save(bac);
+        }
+
+        itemRepo.save(
+                CycleLavageItem.builder()
+                        .cycleLavage(cycle)
+                        .typeSource(TypeSource.BAC)
+                        .sourceId(bacs.isEmpty() ? null : bacs.keySet().iterator().next())
+                        .poidsCharge(poids)
+                        .quantiteChargee(linges.size())
+                        .build());
+
+        machine.setEtatImmobilisation(EtatImmobilisation.EN_COURS);
+        machineRepo.save(machine);
+
+        cubixMachineEtat.demarrerLavage(machine, linges, programme.getDureeMinutes(), agent);
+
+        return cycle;
+    }
+
     public List<CycleLavage> getAllCycles() {
         return cycleRepo.findAllByOrderByDateDebutDesc();
     }
