@@ -2,15 +2,77 @@
 name: Deploy Buanderie Backend
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: buanderie-production
+  cancel-in-progress: false
+
 jobs:
-  test-runner:
+  build-and-deploy:
     runs-on: self-hosted
+    timeout-minutes: 30
+
     steps:
-      - name: Verifier le runner
-        run: echo "Le runner Windows fonctionne correctement"
+      - name: Recuperer le code
+        uses: actions/checkout@v4
+
+      - name: Verifier Java et Maven
         shell: cmd
+        run: |
+          java -version
+          mvn -version
+          if errorlevel 1 exit /b 1
+
+      - name: Compiler le projet
+        shell: cmd
+        run: mvn clean package
+
+      - name: Copier le JAR vers le dossier de production
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $target = Join-Path $env:GITHUB_WORKSPACE "target"
+
+          $jars = @(
+            Get-ChildItem $target -Filter "*.jar" -File |
+            Where-Object {
+              $_.Name -notmatch "-sources\.jar$" -and
+              $_.Name -notmatch "-javadoc\.jar$" -and
+              $_.Name -notmatch "-original\.jar$" -and
+              $_.Name -notmatch "-plain\.jar$"
+            }
+          )
+
+          if ($jars.Count -ne 1) {
+            throw "Un seul JAR executable doit etre present dans target."
+          }
+
+          $dir = "C:\Deploy"
+
+          if (-not (Test-Path (Join-Path $dir ".env.prod"))) {
+            throw ".env.prod est absent du dossier de production."
+          }
+
+          Copy-Item $jars[0].FullName `
+            (Join-Path $dir "buanderie-backend.jar.new") -Force
+
+          Move-Item `
+            (Join-Path $dir "buanderie-backend.jar.new") `
+            (Join-Path $dir "buanderie-backend.jar") -Force
+
+      - name: Demarrer le backend
+        shell: powershell
+        run: |
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass `
+            -File "C:\Deploy\start-backend.ps1"
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "Le script de demarrage a echoue."
+          }
