@@ -46,4 +46,12 @@ public class TestController {
                 "timestamp", Instant.now().toString()
         ));
     }
+    @GetMapping("/health5")
+    public ResponseEntity<Map<String, Object>> healthTest5() {
+        return ResponseEntity.ok(Map.of(
+                "status", "UP",
+                "message", "Le backend Buanderie fonctionne correctement",
+                "timestamp", Instant.now().toString()
+        ));
+    }
 }
