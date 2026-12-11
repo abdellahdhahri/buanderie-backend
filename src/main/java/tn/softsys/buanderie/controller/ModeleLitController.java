@@ -12,7 +12,6 @@ import lombok.RequiredArgsConstructor;
 import tn.softsys.buanderie.dto.ModeleLitDTO;
 import tn.softsys.buanderie.service.management.ModeleLitService;
 
-/** Modèles de lit : composition de linge à respecter à la distribution. */
 @RestController
 @RequestMapping("/api/modeles-lit")
 @RequiredArgsConstructor
@@ -46,19 +45,26 @@ public class ModeleLitController {
         return ResponseEntity.noContent().build();
     }
 
-    /** Affecte un modèle à des lits et/ou aux lits de chambres (modeleId null : retire le modèle). */
     @PutMapping("/affecter")
     public Map<String, Object> affecter(@RequestBody AffecterRequest r) {
-        return service.affecter(r.getLitIds(), r.getChambreIds(), r.getModeleId());
+        return service.affecter(r.getLitIds(), r.getChambreIds(), r.getModeleId(), r.getMatriculeAgent());
     }
 
-    /** Fin de distribution d'un lit ou d'une chambre : contrôle des lignes obligatoires du modèle. */
+    @PutMapping("/lits/{litId}/modele")
+    public Map<String, Object> changerModeleDistribution(@PathVariable Long litId, @RequestBody ChangerModeleRequest r) {
+        return service.changerModeleDistribution(litId, r.getModeleId(), r.getMatriculeAgent(), r.getMotif());
+    }
+
+    @GetMapping("/historique")
+    public List<Map<String, Object>> historique(@RequestParam(required = false) Long litId) {
+        return service.historiqueModeles(litId);
+    }
+
     @PostMapping("/valider-distribution")
     public Map<String, Object> validerDistribution(@RequestBody ValidationRequest r) {
         return service.validerDistribution(r.getLitId(), r.getChambreId());
     }
 
-    /** Lits avec modèle incomplets (une ligne obligatoire manque) : occupés ou distribution commencée. */
     @GetMapping("/lits-incomplets")
     public List<Map<String, Object>> litsIncomplets(@RequestParam(required = false) Long chambreId) {
         return service.litsIncomplets(chambreId);
@@ -96,5 +102,13 @@ public class ModeleLitController {
         private List<Long> litIds;
         private List<Long> chambreIds;
         private Long modeleId;
+        private String matriculeAgent;
+    }
+
+    @Data
+    public static class ChangerModeleRequest {
+        private Long modeleId;
+        private String matriculeAgent;
+        private String motif;
     }
 }

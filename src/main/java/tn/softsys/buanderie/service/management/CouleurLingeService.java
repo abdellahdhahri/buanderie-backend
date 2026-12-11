@@ -36,8 +36,8 @@ public class CouleurLingeService {
 
     @Transactional(readOnly = true)
     public List<CouleurLinge> lister(boolean seulementActives) {
-        return seulementActives ? repository.findByActifTrueOrderByOrdreAscNomAsc()
-                : repository.findAllByOrderByOrdreAscNomAsc();
+        return seulementActives ? repository.findByActifTrueOrderByNomAsc()
+                : repository.findAllByOrderByNomAsc();
     }
 
     @Transactional
@@ -60,7 +60,6 @@ public class CouleurLingeService {
         c.setNom(d.getNom().trim());
         c.setHex(d.getHex().toUpperCase(Locale.ROOT));
         c.setFamilleId(verifierFamille(d.getFamilleId()));
-        c.setOrdre(d.getOrdre());
         c.setActif(d.isActif());
         cache.clear();
         return repository.save(c);

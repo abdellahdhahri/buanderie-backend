@@ -13,11 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import tn.softsys.buanderie.dto.LitDto;
 import tn.softsys.buanderie.dto.ModeleLitDTO;
-import tn.softsys.buanderie.entity.Chambre;
-import tn.softsys.buanderie.entity.Linge;
-import tn.softsys.buanderie.entity.Lit;
-import tn.softsys.buanderie.entity.ModeleLit;
-import tn.softsys.buanderie.entity.ModeleLitLigne;
+import tn.softsys.buanderie.entity.*;
 import tn.softsys.buanderie.entity.enums.CategLinge;
 import tn.softsys.buanderie.entity.enums.EtatLinge;
 import tn.softsys.buanderie.exception.BusinessException;
@@ -39,6 +35,10 @@ public class ModeleLitService {
     private final LingeRepository lingeRepository;
     private final ChambreLitReferentielService chambreLitService;
     private final tn.softsys.buanderie.repository.ParametreApplicationRepository parametres;
+    private final tn.softsys.buanderie.repository.LitModeleHistoriqueRepository modeleHistoriqueRepository;
+    private final tn.softsys.buanderie.repository.PersonnelRepository personnelRepository;
+    private final tn.softsys.buanderie.repository.PersonnelLingeEtapeRepository personnelEtapeRepository;
+    private final tn.softsys.buanderie.repository.LingeEtapeRepository etapeRepository;
 
     private static final String CLE_MODE = "MODELE_LIT_MODE";
     private static final String CLE_DELAI = "MODELE_LIT_DELAI_MIN";
@@ -110,10 +110,16 @@ public class ModeleLitService {
 
     @Transactional
     public Map<String, Object> affecter(List<Long> litIds, List<Long> chambreIds, Long modeleId) {
+        return affecter(litIds, chambreIds, modeleId, null);
+    }
+
+    @Transactional
+    public Map<String, Object> affecter(List<Long> litIds, List<Long> chambreIds, Long modeleId, String matriculeAgent) {
+        ModeleLit nouveau = null;
         if (modeleId != null) {
-            ModeleLit m = charger(modeleId);
-            if (!m.isActif()) {
-                throw new BusinessException("Le modèle « " + m.getNom() + " » est désactivé.");
+            nouveau = charger(modeleId);
+            if (!nouveau.isActif()) {
+                throw new BusinessException("Le modèle « " + nouveau.getNom() + " » est désactivé.");
             }
         }
         Map<Long, Lit> lits = new LinkedHashMap<>();
@@ -128,13 +134,132 @@ public class ModeleLitService {
         if (lits.isEmpty()) {
             throw new BusinessException("Sélectionnez au moins un lit ou une chambre.");
         }
-        lits.values().forEach(l -> l.setModeleLitId(modeleId));
+        //tn.softsys.buanderie.entity.Agent agent = (matriculeAgent == null || matriculeAgent.isBlank()) ? null
+        Personnel agent = (matriculeAgent == null || matriculeAgent.isBlank()) ? null
+
+                : personnelRepository.findByCodeBarre(matriculeAgent.trim());
+        int nbChanges = 0;
+        for (Lit l : lits.values()) {
+            if (java.util.Objects.equals(l.getModeleLitId(), modeleId)) {
+                continue;
+            }
+            tracer(l, nouveau, agent, null, "ADMIN");
+            l.setModeleLitId(modeleId);
+            nbChanges++;
+        }
         litRepository.saveAll(lits.values());
 
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("modeleId", modeleId);
         r.put("nbLits", lits.size());
+        r.put("nbModifies", nbChanges);
         return r;
+    }
+
+
+    @Transactional
+    public Map<String, Object> changerModeleDistribution(Long litId, Long modeleId, String matriculeAgent, String motif) {
+        if (matriculeAgent == null || matriculeAgent.isBlank()) {
+            throw new BusinessException("Agent obligatoire pour changer le modèle du lit.");
+        }
+        Personnel agent = personnelRepository.findByCodeBarre(matriculeAgent.trim());
+        if (agent == null) {
+            throw new BusinessException(
+                    "Agent introuvable : " + matriculeAgent
+            );
+        }
+        verifierHabilitationDistribution(agent);
+        // litId est la clé du référentiel (id externe pour un lit EXTERNE), pas forcément l'id interne
+        Lit lit = trouverLit(litId)
+                .orElseThrow(() -> new BusinessException("Lit introuvable : " + litId));
+        ModeleLit nouveau = null;
+        if (modeleId != null) {
+            nouveau = charger(modeleId);
+            if (!nouveau.isActif()) {
+                throw new BusinessException("Le modèle « " + nouveau.getNom() + " » est désactivé.");
+            }
+        }
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("litId", litId);
+        r.put("modeleId", modeleId);
+        if (java.util.Objects.equals(lit.getModeleLitId(), modeleId)) {
+            r.put("modifie", false);
+            return r;
+        }
+        tracer(lit, nouveau, agent, motif, "DISTRIBUTION");
+        lit.setModeleLitId(modeleId);
+        litRepository.save(lit);
+        // le lit est réévalué : il pourra être signalé de nouveau si le nouveau modèle n'est pas respecté
+        Long cleLit = tn.softsys.buanderie.service.referentiel.CleReferentiel.cle(lit);
+        litsDejaSignales.remove(cleLit);
+        litsVusIncomplets.remove(cleLit);
+        r.put("modifie", true);
+        return r;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> historiqueModeles(Long litId) {
+        List<tn.softsys.buanderie.entity.LitModeleHistorique> l = litId == null
+                ? modeleHistoriqueRepository.findTop50ByOrderByDateOperationDesc()
+                : modeleHistoriqueRepository.findByLitIdOrderByDateOperationDesc(litId);
+        List<Map<String, Object>> res = new ArrayList<>();
+        for (tn.softsys.buanderie.entity.LitModeleHistorique h : l) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", h.getId());
+            m.put("litId", h.getLitId());
+            m.put("codeLit", h.getCodeLit());
+            m.put("ancienModele", h.getAncienModeleNom());
+            m.put("nouveauModele", h.getNouveauModeleNom());
+            m.put("agent", h.getAgentNom());
+            m.put("motif", h.getMotif());
+            m.put("origine", h.getOrigine());
+            m.put("dateOperation", h.getDateOperation());
+            res.add(m);
+        }
+        return res;
+    }
+
+    private void verifierHabilitationDistribution(Personnel agent) {
+        Long etapeId = etapeRepository.findByCode(tn.softsys.buanderie.entity.enums.CodeEtape.DISTRIBUTION)
+                .map(tn.softsys.buanderie.entity.LingeEtape::getId).orElse(null);
+        boolean habilite = etapeId != null
+                && personnelEtapeRepository.existsByPersonnelIdAndLingeEtapeId(agent.getId(), etapeId);
+        if (!habilite) {
+            throw new BusinessException("Agent non habilité à l'étape Distribution.");
+        }
+    }
+
+    private java.util.Optional<Lit> trouverLit(Long cle) {
+        if (cle == null) {
+            return java.util.Optional.empty();
+        }
+        java.util.Optional<Lit> externe = litRepository.findBySourceAndIdExterne(
+                tn.softsys.buanderie.entity.enums.SourceDonnee.EXTERNE, String.valueOf(cle));
+        if (externe.isPresent()) {
+            return externe;
+        }
+        return litRepository.findById(cle).filter(l ->
+                java.util.Objects.equals(tn.softsys.buanderie.service.referentiel.CleReferentiel.cle(l), cle));
+    }
+
+    private void tracer(Lit lit, ModeleLit nouveau, Personnel agent, String motif, String origine) {
+        String ancienNom = lit.getModeleLitId() == null ? null
+                : modeleRepository.findById(lit.getModeleLitId()).map(ModeleLit::getNom).orElse(null);
+        String agentNom = agent == null ? "Administrateur"
+                : ((agent.getPrenom() == null ? "" : agent.getPrenom() + " ") + (agent.getNom() == null ? "" : agent.getNom())).trim();
+        modeleHistoriqueRepository.save(tn.softsys.buanderie.entity.LitModeleHistorique.builder()
+                .litId(tn.softsys.buanderie.service.referentiel.CleReferentiel.cle(lit))
+                .codeLit(lit.getCode())
+                .ancienModeleId(lit.getModeleLitId())
+                .ancienModeleNom(ancienNom)
+                .nouveauModeleId(nouveau == null ? null : nouveau.getId())
+                .nouveauModeleNom(nouveau == null ? null : nouveau.getNom())
+                .agentId(agent == null ? null : agent.getId())
+                .agentNom(agentNom)
+                .motif(motif == null || motif.isBlank() ? null : motif.trim())
+                .origine(origine)
+                .dateOperation(java.time.LocalDateTime.now())
+                .build());
     }
 
 
@@ -182,6 +307,7 @@ public class ModeleLitService {
         return r;
     }
 
+
     @Transactional(readOnly = true)
     public void verifier(Long litCle, Linge linge) {
         if (litCle == null || linge == null) {
@@ -196,7 +322,7 @@ public class ModeleLitService {
             return;
         }
         if (supplementsAutorises()) {
-            return;
+            return;   // le modèle est un minimum : des linges en plus sont permis
         }
         List<ModeleLitLigne> lignes = ligneRepository.findByModeleIdOrderByCategorieAsc(m.getId());
         String attendu = resume(lignes);
@@ -281,8 +407,7 @@ public class ModeleLitService {
     @Transactional(readOnly = true)
     public List<Map<String, Object>> litsIncomplets(Long chambreId, boolean occupesSeulement) {
         List<Map<String, Object>> resultat = new ArrayList<>();
-        for (Lit lit : litRepository.findAll()) {
-            boolean aModele = lit.getModeleLitId() != null;
+        for (Lit lit : litRepository.findByModeleLitIdIsNotNull()) {
             Long cle = tn.softsys.buanderie.service.referentiel.CleReferentiel.cle(lit);
             Long chambreCle = lit.getChambre() == null ? null
                     : tn.softsys.buanderie.service.referentiel.CleReferentiel.cle(lit.getChambre());
@@ -291,30 +416,18 @@ public class ModeleLitService {
             }
             List<Linge> poses = lingeRepository.findByLitIdInAndEtat(List.of(cle), EtatLinge.LIVRE);
             boolean occupe = lit.getEtatExterne() != null ? lit.getEtatExterne() == 2 : !poses.isEmpty();
-            if (!aModele && !occupesSeulement) {
-                continue;   // l'écran des modèles ne liste que les lits qui suivent un modèle
-            }
             if (occupesSeulement ? !occupe : (!occupe && poses.isEmpty())) {
                 continue;   // lit libre sans distribution commencée
             }
-            Map<String, Object> compo = null;
-            List<String> manquants = new ArrayList<>();
-            if (aModele) {
-                compo = composition(cle, lit.getModeleLitId());
-                if (compo == null) {
-                    continue;
-                }
-                @SuppressWarnings("unchecked")
-                List<Map<String, Object>> lignes = (List<Map<String, Object>>) compo.get("composition");
-                manquants = lignes.stream()
-                        .filter(l -> Boolean.TRUE.equals(l.get("obligatoire")) && (int) l.get("manque") > 0)
-                        .map(l -> l.get("manque") + " " + l.get("categorie"))
-                        .collect(java.util.stream.Collectors.toList());
+            Map<String, Object> compo = composition(cle, lit.getModeleLitId());
+            if (compo == null) {
+                continue;
             }
-            // Lit occupé sans aucun linge posé : toujours signalé, avec ou sans modèle
-            if (occupesSeulement && occupe && poses.isEmpty() && manquants.isEmpty()) {
-                manquants.add("aucun linge posé");
-            }
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> lignes = (List<Map<String, Object>>) compo.get("composition");
+            List<String> manquants = lignes.stream()
+                    .filter(l -> Boolean.TRUE.equals(l.get("obligatoire")) && (int) l.get("manque") > 0)
+                    .map(l -> l.get("manque") + " " + l.get("categorie")).toList();
             if (manquants.isEmpty()) {
                 continue;
             }
@@ -323,7 +436,7 @@ public class ModeleLitService {
             r.put("codeLit", lit.getCode());
             r.put("chambreId", chambreCle);
             r.put("codeChambre", lit.getChambre() == null ? null : lit.getChambre().getCode());
-            r.put("modeleNom", compo == null ? null : compo.get("modeleNom"));
+            r.put("modeleNom", compo.get("modeleNom"));
             r.put("manquants", manquants);
             r.put("occupe", occupe);
             r.put("nbPoses", poses.size());
@@ -350,14 +463,9 @@ public class ModeleLitService {
                 derniere = litsVusIncomplets.computeIfAbsent(litId, k -> java.time.LocalDateTime.now());
             }
             if ((delai == 0 || derniere.isBefore(limite)) && litsDejaSignales.add(litId)) {
-                List<String> manquants = (List<String>) r.get("manquants");
-                boolean sansLinge = Integer.valueOf(0).equals(r.get("nbPoses"));
-                String modele = r.get("modeleNom") == null ? "" : " (modèle " + r.get("modeleNom") + ")";
-                notificationService.notifierEcartReception(
-                        sansLinge ? "Lit occupé sans linge" : "Distribution de lit incomplète",
-                        "Lit " + r.get("codeLit") + modele + " occupé : "
-                                + (sansLinge ? "aucun linge posé" : "il manque " + String.join(", ", manquants))
-                                + (delai > 0 ? " depuis plus de " + delai + " min" : "") + ".",
+                notificationService.notifierEcartReception("Distribution de lit incomplète",
+                        "Lit " + r.get("codeLit") + " (modèle " + r.get("modeleNom") + ") occupé : il manque "
+                                + String.join(", ", (List<String>) r.get("manquants")) + (delai > 0 ? " depuis plus de " + delai + " min" : "") + ".",
                         null);
             }
         }

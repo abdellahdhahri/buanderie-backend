@@ -1,6 +1,7 @@
 package tn.softsys.buanderie.controller;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -30,6 +31,18 @@ public class FamilleCouleurController {
     @PutMapping("/{id}")
     public FamilleCouleur modifier(@PathVariable Long id, @RequestBody FamilleCouleur f) {
         return service.modifier(id, f);
+    }
+
+    /** Affecte plusieurs couleurs à la famille en une fois. */
+    @PutMapping("/{id}/couleurs")
+    public Map<String, Object> affecterCouleurs(@PathVariable Long id, @RequestBody AffecterCouleursRequest request) {
+        return service.affecterCouleurs(id, request.getCouleurIds(), request.isRetirerAutres());
+    }
+
+    @lombok.Data
+    public static class AffecterCouleursRequest {
+        private List<Long> couleurIds;
+        private boolean retirerAutres = false;
     }
 
     @DeleteMapping("/{id}")

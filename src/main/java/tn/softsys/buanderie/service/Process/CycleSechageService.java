@@ -44,6 +44,7 @@ public class CycleSechageService {
     private final PersonnelRepository personnelRepository;
     private final ParcoursService parcoursService;
     private final BacRepository bacRepository;
+    private final tn.softsys.buanderie.service.management.TriParametreService triParametreService;
 
 
 
@@ -81,9 +82,7 @@ public class CycleSechageService {
         return cycleRepo.save(cycle);
     }
 
-    // ------------------------------------------------------------------
-    //  SÉCHAGE D'UN BAC DE TRI (circuit blanc)
-    // ------------------------------------------------------------------
+
 
     public BacScanResponse scanBac(String codeBac) {
         parcoursService.exigerActive(CodeEtape.SECHAGE);
@@ -103,7 +102,7 @@ public class CycleSechageService {
                 .temperature(programme.getTemperatureCelsius())
                 .description(programme.getDescription() != null
                         ? programme.getDescription()
-                        + " | Humidité cible : " + programme.getNiveauHumidite() + "%"
+                          + " | Humidité cible : " + programme.getNiveauHumidite() + "%"
                         : "Humidité cible : " + programme.getNiveauHumidite() + "%")
                 .duree(programme.getDureeMinutes())
                 .build();
@@ -250,11 +249,14 @@ public class CycleSechageService {
         return !linges.isEmpty() && couleur * 2 > linges.size() ? GroupeLavage.COULEUR : GroupeLavage.BLANC;
     }
 
-    /** Programme du groupe du bac ; à défaut celui de sa catégorie (ancien mode), sinon le premier programme. */
+
     private ProgrammeSechage programmePourBac(Bac bac) {
-        return programmeRepo.findFirstByGroupeLavageOrderByIdAsc(groupeDuBac(bac))
-                .or(() -> bac.getCategorie() == null ? java.util.Optional.empty()
-                        : programmeRepo.findByCategoriesContaining(bac.getCategorie()))
+        boolean parCategorie = bac.getCategorie() != null && triParametreService.getCriteres()
+                .contains(tn.softsys.buanderie.entity.enums.CritereTri.CATEGORIE);
+        return (parCategorie
+                ? programmeRepo.findByCategoriesContaining(bac.getCategorie())
+                : java.util.Optional.<ProgrammeSechage>empty())
+                .or(() -> programmeRepo.findFirstByGroupeLavageOrderByIdAsc(groupeDuBac(bac)))
                 .or(() -> programmeRepo.findFirstByOrderByIdAsc())
                 .orElseThrow(() -> new BusinessException(
                         "Aucun programme de séchage n'est défini. Créez au moins un programme de séchage."));

@@ -47,7 +47,6 @@ public class CycleLavageController {
     }
 
 
-    /** Lavage direct d'un bac infecté (désinfection), sans tri ni lot. Produits : codes-barres scannés (codesProduits). */
     @PostMapping("/start-bac-infecte")
     public ResponseEntity<CycleLavage> startCycleBacInfecte(
             @RequestParam String codeMachine,
@@ -68,7 +67,6 @@ public class CycleLavageController {
         return ResponseEntity.ok(cycle);
     }
 
-    /** Scan d'un produit avant le lavage : refusé s'il n'est pas autorisé pour ce bac. */
     @GetMapping("/produit/scanner")
     public ResponseEntity<Map<String, Object>> scannerProduit(
             @RequestParam String codeBac,
@@ -78,7 +76,6 @@ public class CycleLavageController {
         return ResponseEntity.ok(controleProduits.scanner(codeBac, codeProduit, infecte));
     }
 
-    /** Produits autorisés pour ce bac (aide à l'écran). */
     @GetMapping("/produits-autorises")
     public ResponseEntity<Map<String, Object>> produitsAutorises(@RequestParam String codeBac) {
         return ResponseEntity.ok(controleProduits.autorises(codeBac));
@@ -90,7 +87,6 @@ public class CycleLavageController {
         return ResponseEntity.ok(cycleService.scanBac(codeBac));
     }
 
-    /** Lavage d'un bac de tri (circuit blanc). Produits : codes-barres scannés (codesProduits). */
     @PostMapping("/start-bac")
     public ResponseEntity<CycleLavage> startCycleBac(
             @RequestParam String codeMachine,
@@ -106,10 +102,7 @@ public class CycleLavageController {
         return ResponseEntity.ok(cycle);
     }
 
-    /**
-     * Deuxième lavage : relance les linges associés à un cycle terminé dans un nouveau cycle.
-     * Produits optionnels (codes-barres ou identifiants), programme optionnel (sinon celui du cycle d'origine).
-     */
+
     @PostMapping("/cycles/{cycleId}/relancer")
     public ResponseEntity<CycleLavage> relancerCycle(
             @PathVariable Long cycleId,

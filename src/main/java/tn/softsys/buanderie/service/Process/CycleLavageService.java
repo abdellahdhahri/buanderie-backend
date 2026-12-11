@@ -50,6 +50,7 @@ public class CycleLavageService {
     private final PersonnelRepository personnelRepository;
     private final ParcoursService parcoursService;
     private final BacRepository bacRepository;
+    private final tn.softsys.buanderie.service.management.TriParametreService triParametreService;
 
 
 
@@ -68,14 +69,34 @@ public class CycleLavageService {
         return total > 0 && couleur * 2 > total ? GroupeLavage.COULEUR : GroupeLavage.BLANC;
     }
 
+    /** Le programme suit le tri : par catégorie seulement si le tri par catégorie est actif. */
+    private boolean triParCategorie() {
+        return triParametreService.getCriteres()
+                .contains(tn.softsys.buanderie.entity.enums.CritereTri.CATEGORIE);
+    }
+
+    /**
+     * Programme du bac, selon ce que le tri a regroupé :
+     * tri par catégorie : catégorie, puis groupe (blanc/couleur), puis programme par défaut ;
+     * sinon : groupe, puis programme par défaut (les catégories des programmes ne sont pas utilisées).
+     */
     private SuggestionProgramme resoudreProgramme(Bac bac) {
+        boolean parCategorie = triParCategorie();
+        if (parCategorie && bac.getCategorie() != null) {
+            Optional<ProgrammeLavage> deCategorie =
+                    programmeRepo.findFirstByCategoriesContainingAndTypeOrderByIdAsc(
+                            bac.getCategorie(), TypeProgramme.LAVAGE);
+            if (deCategorie.isPresent()) {
+                return new SuggestionProgramme(deCategorie.get(), false);
+            }
+        }
         GroupeLavage groupe = groupeDuBac(bac);
         Optional<ProgrammeLavage> deGroupe =
                 programmeRepo.findFirstByGroupeLavageAndTypeOrderByIdAsc(groupe, TypeProgramme.LAVAGE);
         if (deGroupe.isPresent()) {
             return new SuggestionProgramme(deGroupe.get(), false);
         }
-        return resoudreProgramme(bac.getCategorie());
+        return resoudreProgramme(parCategorie ? bac.getCategorie() : null);
     }
 
     private SuggestionProgramme resoudreProgramme(CategLinge categorie) {
