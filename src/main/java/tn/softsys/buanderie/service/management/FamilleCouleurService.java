@@ -1,14 +1,11 @@
 package tn.softsys.buanderie.service.management;
 
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
-import tn.softsys.buanderie.entity.CouleurLinge;
 import tn.softsys.buanderie.entity.FamilleCouleur;
 import tn.softsys.buanderie.exception.BusinessException;
 import tn.softsys.buanderie.repository.CouleurLingeRepository;
@@ -38,6 +35,22 @@ public class FamilleCouleurService {
     }
 
     @Transactional
+    public java.util.Map<String, Object> creerAvecCouleurs(FamilleCouleur f, List<Long> couleurIds) {
+        List<Long> ids = couleurIds == null ? List.of() : couleurIds.stream().filter(java.util.Objects::nonNull).distinct().toList();
+        List<tn.softsys.buanderie.entity.CouleurLinge> couleurs = couleurRepository.findAllById(ids);
+        if (couleurs.size() != ids.size()) {
+            throw new BusinessException("Une ou plusieurs couleurs sont introuvables.");
+        }
+        FamilleCouleur creee = creer(f);
+        couleurs.forEach(c -> c.setFamilleId(creee.getId()));
+        couleurRepository.saveAll(couleurs);
+        java.util.Map<String, Object> r = new java.util.LinkedHashMap<>();
+        r.put("famille", creee);
+        r.put("nbCouleursAffectees", couleurs.size());
+        return r;
+    }
+
+    @Transactional
     public FamilleCouleur modifier(Long id, FamilleCouleur d) {
         FamilleCouleur f = repository.findById(id).orElseThrow(() -> new BusinessException("Famille introuvable."));
         String nom = nomValide(d);
@@ -47,51 +60,6 @@ public class FamilleCouleurService {
         f.setNom(nom);
         f.setActif(d.isActif());
         return repository.save(f);
-    }
-
-    /**
-     * Affecte plusieurs couleurs à une famille en une seule fois.
-     * Une couleur n'a qu'une famille : elle quitte son ancienne famille.
-     * Avec retirerAutres, les couleurs de la famille qui ne sont pas dans la liste n'ont plus de famille.
-     */
-    @Transactional
-    public Map<String, Object> affecterCouleurs(Long id, List<Long> couleurIds, boolean retirerAutres) {
-        FamilleCouleur f = repository.findById(id).orElseThrow(() -> new BusinessException("Famille introuvable."));
-        if (!f.isActif()) {
-            throw new BusinessException("La famille « " + f.getNom() + " » est désactivée.");
-        }
-        List<Long> ids = couleurIds == null ? List.of() : couleurIds.stream().distinct().toList();
-        List<CouleurLinge> choisies = couleurRepository.findAllById(ids);
-        if (choisies.size() != ids.size()) {
-            throw new BusinessException("Une ou plusieurs couleurs sont introuvables.");
-        }
-
-        int affectees = 0;
-        for (CouleurLinge c : choisies) {
-            if (!id.equals(c.getFamilleId())) {
-                affectees++;
-            }
-            c.setFamilleId(id);
-        }
-        couleurRepository.saveAll(choisies);
-
-        int retirees = 0;
-        if (retirerAutres) {
-            for (CouleurLinge c : couleurRepository.findAll()) {
-                if (id.equals(c.getFamilleId()) && !ids.contains(c.getId())) {
-                    c.setFamilleId(null);
-                    couleurRepository.save(c);
-                    retirees++;
-                }
-            }
-        }
-
-        Map<String, Object> resultat = new LinkedHashMap<>();
-        resultat.put("familleId", id);
-        resultat.put("nbCouleursDansLaFamille", ids.size());
-        resultat.put("nbAffectees", affectees);
-        resultat.put("nbRetirees", retirees);
-        return resultat;
     }
 
     @Transactional

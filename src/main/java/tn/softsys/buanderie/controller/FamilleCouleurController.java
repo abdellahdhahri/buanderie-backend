@@ -1,7 +1,6 @@
 package tn.softsys.buanderie.controller;
 
 import java.util.List;
-import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -24,8 +23,13 @@ public class FamilleCouleurController {
     }
 
     @PostMapping
-    public ResponseEntity<FamilleCouleur> creer(@RequestBody FamilleCouleur f) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.creer(f));
+    public ResponseEntity<FamilleCouleur> creer(@RequestBody CreationRequest r) {
+        FamilleCouleur f = new FamilleCouleur();
+        f.setNom(r.getNom());
+        f.setActif(r.getActif() == null || r.getActif());
+        @SuppressWarnings("unchecked")
+        FamilleCouleur creee = (FamilleCouleur) service.creerAvecCouleurs(f, r.getCouleurIds()).get("famille");
+        return ResponseEntity.status(HttpStatus.CREATED).body(creee);
     }
 
     @PutMapping("/{id}")
@@ -33,21 +37,16 @@ public class FamilleCouleurController {
         return service.modifier(id, f);
     }
 
-    /** Affecte plusieurs couleurs à la famille en une fois. */
-    @PutMapping("/{id}/couleurs")
-    public Map<String, Object> affecterCouleurs(@PathVariable Long id, @RequestBody AffecterCouleursRequest request) {
-        return service.affecterCouleurs(id, request.getCouleurIds(), request.isRetirerAutres());
-    }
-
-    @lombok.Data
-    public static class AffecterCouleursRequest {
-        private List<Long> couleurIds;
-        private boolean retirerAutres = false;
-    }
-
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> supprimer(@PathVariable Long id) {
         service.supprimer(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @lombok.Data
+    public static class CreationRequest {
+        private String nom;
+        private Boolean actif;
+        private List<Long> couleurIds;
     }
 }
