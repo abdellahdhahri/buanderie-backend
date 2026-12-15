@@ -6,13 +6,7 @@ import org.springframework.web.bind.annotation.*;
 import tn.softsys.buanderie.service.Process.AffectationLitService;
 import java.util.Map;
 
-/**
- * Affectation au lit — ferme la boucle distribution → collecte
- *
- * GET  /api/affectation/chambre          ?codeBarre&matriculeAgent
- * POST /api/affectation/lit              ?litId&chambreId&codeOuTag&matriculeAgent
- * GET  /api/affectation/chambre/{id}/etat
- */
+
 @RestController @RequestMapping("/api/affectation") @RequiredArgsConstructor
 public class AffectationLitController {
     private final AffectationLitService service;

@@ -32,7 +32,6 @@ public class BacController {
     private final LingeRepository lingeRepository;
     private final CubixBacImportService cubixBacImportService;
 
-    /** Mode CUBIX : immobilisations importables (à classer comme bacs dans CUBIX). */
     @GetMapping("/bacsAimporter")
     public com.fasterxml.jackson.databind.JsonNode bacsAImporter(@RequestParam(required = false) String q,
                                                                  @RequestParam(defaultValue = "1") int page,
@@ -40,7 +39,6 @@ public class BacController {
         return cubixBacImportService.importables(q, page, pageSize);
     }
 
-    /** Mode CUBIX : importe la sélection (liste d'ids d'immobilisation) puis relit les bacs. */
     @PostMapping("/import")
     public java.util.Map<String, Object> importerBacs(@RequestBody List<Long> ids,
                                                       @RequestParam(required = false) Long personnelId,

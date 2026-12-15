@@ -38,7 +38,6 @@ public class LingeController {
 
     // @PreAuthorize("hasAuthority('LIG1305')")
     @Operation(summary = "Récupérer les linges avec pagination et filtres")
-    /** Mode CUBIX : immobilisations importables (à classer comme linges dans CUBIX). */
     @GetMapping("/lingesAimporter")
     public com.fasterxml.jackson.databind.JsonNode lingesAImporter(@RequestParam(required = false) String q,
                                                                    @RequestParam(defaultValue = "1") int page,
@@ -46,7 +45,6 @@ public class LingeController {
         return cubixLingeImportService.importables(q, page, pageSize);
     }
 
-    /** Mode CUBIX : importe la sélection (liste d'ids d'immobilisation) puis relit les linges. */
     @PostMapping("/import")
     public java.util.Map<String, Object> importerLinges(@RequestBody List<Long> ids,
                                                         @RequestParam(required = false) Long personnelId,

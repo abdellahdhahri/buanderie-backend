@@ -13,7 +13,6 @@ import tn.softsys.buanderie.entity.CouleurLinge;
 import tn.softsys.buanderie.entity.enums.ModeTriCouleur;
 import tn.softsys.buanderie.service.management.CouleurLingeService;
 
-/** Palette de couleurs, affectation aux linges et réglage du tri par couleur. */
 @RestController
 @RequestMapping("/api/couleurs")
 @RequiredArgsConstructor
@@ -43,7 +42,6 @@ public class CouleurLingeController {
         return ResponseEntity.noContent().build();
     }
 
-    /** Applique une couleur à une sélection de linges (couleurId absent ou null : retire la couleur). */
     @PutMapping("/appliquer")
     public Map<String, Object> appliquer(@RequestBody AppliquerRequest request) {
         return service.appliquer(request.getIds(), request.getCouleurId());

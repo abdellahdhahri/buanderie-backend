@@ -129,7 +129,6 @@ public class CycleLavageController {
         return ResponseEntity.ok(cycle);
     }
 
-    /** Produits de nettoyage utilisés dans ce cycle. */
     @GetMapping("/cycles/{id}/produits")
     public ResponseEntity<List<tn.softsys.buanderie.entity.ProduitNettoyage>> produitsDuCycle(@PathVariable Long id) {
         return ResponseEntity.ok(produitService.produitsDuCycle(id));

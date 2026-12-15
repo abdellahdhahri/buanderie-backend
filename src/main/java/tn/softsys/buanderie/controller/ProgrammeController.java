@@ -1,4 +1,4 @@
-package tn.softsys.buanderie.controller.management;
+package tn.softsys.buanderie.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -20,7 +20,6 @@ public class ProgrammeController {
 
     private final ProgrammeService programmeService;
 
-    // ==================== PROGRAMMES DE LAVAGE ====================
 
     @GetMapping("/lavage")
     public ResponseEntity<List<ProgrammeLavage>> getAllProgrammesLavage() {
@@ -68,7 +67,6 @@ public class ProgrammeController {
         return ResponseEntity.noContent().build();
     }
 
-    // ==================== PROGRAMMES DE SÉCHAGE ====================
 
     @GetMapping("/sechage")
     public ResponseEntity<List<ProgrammeSechage>> getAllProgrammesSechage() {

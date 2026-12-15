@@ -515,13 +515,10 @@ public class ModeleLitService {
             }
         }
 
-        boolean strict = "STRICT".equals(getMode());
-        if (!incomplets.isEmpty() && strict) {
-            throw new BusinessException(String.join(" ; ", incomplets) + ".");
-        }
+        // la validation n'est jamais bloquante : les lits incomplets sont seulement signalés (avertissements)
         Map<String, Object> reponse = new LinkedHashMap<>();
         reponse.put("valide", incomplets.isEmpty());
-        reponse.put("mode", getMode());
+        reponse.put("mode", "AVERTIR");
         reponse.put("lits", resultats);
         reponse.put("avertissements", incomplets);
         return reponse;

@@ -33,10 +33,7 @@ public class TrackingController {
         return trackingService.getHistoriqueParCodeBarre(codeBarre);
     }
 
-    /**
-     * GET /tracking/collecte/{collecteId}
-     * Tout l'historique d'une collecte : linges blancs + linges infectés
-     */
+
     @GetMapping("/collecte/{collecteId}")
     public ResponseEntity<List<HistoriqueLinge>> historiqueParCollecte(@PathVariable Long collecteId) {
         return ResponseEntity.ok(

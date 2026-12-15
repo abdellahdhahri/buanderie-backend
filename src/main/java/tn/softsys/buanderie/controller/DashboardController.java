@@ -37,7 +37,6 @@ public class DashboardController {
         return ResponseEntity.ok(service.getAlertes());
     }
 
-    /** Linges manquants. Filtres : serviceId, q. */
     @GetMapping("/linges-manquants")
     public ResponseEntity<Map<String, Object>> getLingesManquants(
             @RequestParam(required = false) Long serviceId,
@@ -45,7 +44,6 @@ public class DashboardController {
         return ResponseEntity.ok(service.getLingesManquants(serviceId, q));
     }
 
-    /** Linges en réclamation (trou, déchiré…) avec leur étagère hors service. Filtres : type, categorie, q. */
     @GetMapping("/linges-reclames")
     public ResponseEntity<Map<String, Object>> getLingesReclames(
             @RequestParam(required = false) tn.softsys.buanderie.entity.enums.TypeReclamation type,
@@ -54,14 +52,12 @@ public class DashboardController {
         return ResponseEntity.ok(service.getLingesReclames(type, categorie, q));
     }
 
-    /** Fréquence d'utilisation des produits de lavage sur les N derniers jours. */
     @GetMapping("/produits-frequence")
     public ResponseEntity<Map<String, Object>> getFrequenceProduits(
             @RequestParam(defaultValue = "30") int jours) {
         return ResponseEntity.ok(service.getFrequenceProduits(jours));
     }
 
-    /** Agents actifs : jours (1 = aujourd'hui), minutesActif = seuil pour « actif maintenant ». */
     @GetMapping("/agents-actifs")
     public ResponseEntity<Map<String, Object>> getAgentsActifs(
             @RequestParam(defaultValue = "1") int jours,

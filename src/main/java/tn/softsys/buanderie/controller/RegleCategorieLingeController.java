@@ -11,7 +11,6 @@ import lombok.RequiredArgsConstructor;
 import tn.softsys.buanderie.entity.RegleCategorieLinge;
 import tn.softsys.buanderie.service.management.RegleCategorieLingeService;
 
-/** Paramétrage de la reconnaissance des catégories de linge à partir de la désignation. */
 @RestController
 @RequestMapping("/api/regles-categories")
 @RequiredArgsConstructor

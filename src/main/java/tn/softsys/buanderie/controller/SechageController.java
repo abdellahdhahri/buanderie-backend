@@ -29,7 +29,6 @@ public class SechageController {
         return ResponseEntity.ok(cycleService.scanBac(codeBac));
     }
 
-    /** Séchage d'un bac de tri (circuit blanc). */
     @PostMapping("/start-bac")
     public ResponseEntity<CycleSechage> startCycleBac(
             @RequestParam String codeMachine,

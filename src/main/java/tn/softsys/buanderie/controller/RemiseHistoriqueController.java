@@ -15,7 +15,6 @@ import tn.softsys.buanderie.dto.RemiseHistoriqueDTO;
 import tn.softsys.buanderie.entity.enums.EtatLivraison;
 import tn.softsys.buanderie.service.management.RemiseHistoriqueService;
 
-/** Historique des remises (livraisons de linge aux services). */
 @RestController
 @RequestMapping("/api/historique/remises")
 @RequiredArgsConstructor

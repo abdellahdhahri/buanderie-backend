@@ -29,7 +29,6 @@ public class ArsenalController {
     private final CubixArsenalImportService cubixArsenalImportService;
 
 
-    /** Mode CUBIX : immobilisations importables (à classer comme arsenaux dans CUBIX). */
     @GetMapping("/arsenauxAimporter")
     public JsonNode arsenauxAImporter(@RequestParam(required = false) String q,
                                       @RequestParam(defaultValue = "1") int page,
@@ -37,13 +36,11 @@ public class ArsenalController {
         return cubixArsenalImportService.importables(q, page, pageSize);
     }
 
-    /** Mode CUBIX : importe { ids, nbrCol, emplacements } puis relit arsenaux et emplacements. */
     @PostMapping("/import")
     public Map<String, Object> importerArsenaux(@RequestBody ArsenalImportRequest demande) {
         return cubixArsenalImportService.importer(demande);
     }
 
-    /** Mode CUBIX : ajoute des emplacements (liste de noms) à un arsenal importé. */
     @PostMapping("/{id}/emplacements")
     public Map<String, Object> ajouterEmplacements(@PathVariable Long id, @RequestBody List<String> noms) {
         return cubixArsenalImportService.ajouterEmplacements(id, noms);

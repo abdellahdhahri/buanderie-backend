@@ -51,7 +51,6 @@ public class MachineController {
         return machineService.modifier(id, machine);
     }
 
-    /** Mode CUBIX : immobilisations importables (laveurs / séchoirs à classer dans CUBIX). */
     @GetMapping("/machinesAimporter")
     public JsonNode machinesAImporter(@RequestParam(required = false) String q,
                                       @RequestParam(defaultValue = "1") int page,
@@ -59,7 +58,6 @@ public class MachineController {
         return cubixMachineImportService.importables(q, page, pageSize);
     }
 
-    /** Mode CUBIX : importe la sélection [{id, type: LAVEUR | SECHEUR}] puis relit les machines. */
     @PostMapping("/import")
     public Map<String, Object> importerMachines(@RequestBody List<MachineImportRequest> demandes,
                                                 @RequestParam(required = false) Long personnelId,

@@ -19,7 +19,6 @@ public class EtagereController {
 
     private final EtagereService service;
 
-    // ── Gestion (admin) ──
     @PostMapping
     public ResponseEntity<Etagere> creer(@RequestBody Etagere e) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.creer(e));
@@ -36,8 +35,7 @@ public class EtagereController {
         return ResponseEntity.noContent().build();
     }
 
-    // ── Consultation / recherche rapide ──
-    /** Filtres : serviceId, actif, q (code, code-barres, service), statut=VIDE|DISPONIBLE|PLEINE. */
+
     @GetMapping
     public List<Map<String, Object>> rechercher(
             @RequestParam(required = false) Long serviceId,
@@ -47,13 +45,11 @@ public class EtagereController {
         return service.rechercher(serviceId, actif, q, statut);
     }
 
-    /** Détail par id ou par code-barres d'étagère (scan). */
     @GetMapping("/{idOuCode}")
     public Map<String, Object> detail(@PathVariable String idOuCode) {
         return service.detail(idOuCode);
     }
 
-    /** Contenu d'une étagère (id ou code-barres) : filtres categorie, q. */
     @GetMapping("/{idOuCode}/linges")
     public Map<String, Object> contenu(
             @PathVariable String idOuCode,
@@ -62,20 +58,16 @@ public class EtagereController {
         return service.contenu(idOuCode, categorie, q);
     }
 
-    /** Où est ce linge ? (code-barres ou RFID) */
     @GetMapping("/localiser")
     public Map<String, Object> localiser(@RequestParam String codeOuTag) {
         return service.localiser(codeOuTag);
     }
 
-    /** Étagère suggérée pour un linge plié. */
     @GetMapping("/suggestion")
     public Map<String, Object> suggerer(@RequestParam String codeOuTag) {
         return service.suggerer(codeOuTag);
     }
 
-    // ── Rangement ──
-    /** Range un linge plié. codeBarreEtagere absent = étagère suggérée. forcer=true = ignorer le contrôle du service. */
     @PostMapping("/ranger")
     public Map<String, Object> ranger(
             @RequestParam String codeOuTag,
@@ -85,7 +77,6 @@ public class EtagereController {
         return service.rangerParCodes(codeOuTag, codeBarreEtagere, matriculeAgent, forcer);
     }
 
-    /** Range un linge en réclamation (hors service) sur une étagère hors service. codeBarreEtagere absent = première disponible. */
     @PostMapping("/ranger-hors-service")
     public Map<String, Object> rangerHorsService(
             @RequestParam String codeOuTag,

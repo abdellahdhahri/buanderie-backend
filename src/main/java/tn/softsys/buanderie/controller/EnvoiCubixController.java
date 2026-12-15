@@ -14,7 +14,6 @@ import lombok.RequiredArgsConstructor;
 import tn.softsys.buanderie.entity.EnvoiCubix;
 import tn.softsys.buanderie.service.referentiel.CubixEtapeSyncService;
 
-/** Passages d'étape non reportés dans CUBIX (échecs) : consultation et renvoi. */
 @RestController
 @RequestMapping("/api/integration/cubix/envois")
 @RequiredArgsConstructor
