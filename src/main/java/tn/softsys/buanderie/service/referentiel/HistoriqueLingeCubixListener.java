@@ -9,12 +9,7 @@ import org.springframework.stereotype.Component;
 import jakarta.persistence.PostPersist;
 import tn.softsys.buanderie.entity.HistoriqueLinge;
 
-/**
- * Écouteur JPA : chaque ligne d'historique d'un linge peut déclencher le report de l'étape dans CUBIX.
- *
- * Avec une EntityManagerFactory déclarée à la main (PostgresConfig), Hibernate crée l'écouteur lui-même, sans
- * injection Spring : le service est donc conservé dans un champ statique, renseigné par l'instance gérée par Spring.
- */
+
 @Component
 public class HistoriqueLingeCubixListener {
 

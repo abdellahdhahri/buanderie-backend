@@ -33,10 +33,7 @@ import tn.softsys.buanderie.exception.BusinessException;
 import tn.softsys.buanderie.repository.BacRepository;
 import tn.softsys.buanderie.repository.JournalSynchronisationRepository;
 
-/**
- * Lecture des bacs CUBIX (Linge_Bac). Un nouveau bac devient un bac de tri blanc, vide. L'état, le poids, la catégorie,
- * le type et l'usage restent gérés par notre application : la synchronisation ne les modifie jamais.
- */
+
 @Slf4j
 @Service
 public class SynchronisationBacsService {
@@ -51,7 +48,6 @@ public class SynchronisationBacsService {
 
     private final Object verrou = new Object();
 
-    /** Importateur de la synchronisation en cours (protégé par le verrou). */
     private Long importeurId;
     private String importeurNom;
 

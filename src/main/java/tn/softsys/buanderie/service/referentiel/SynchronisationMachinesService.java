@@ -47,7 +47,6 @@ public class SynchronisationMachinesService {
 
     private final Object verrou = new Object();
 
-    /** Importateur de la synchronisation en cours (protégé par le verrou). */
     private Long importeurId;
     private String importeurNom;
 

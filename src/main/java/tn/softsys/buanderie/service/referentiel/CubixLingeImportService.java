@@ -33,7 +33,6 @@ public class CubixLingeImportService {
     private final CategLingeResolver categLingeResolver;
     private final ImportateurResolver importateurResolver;
 
-    /** Immobilisations importables (les mêmes que pour les machines : Categorie = 0). */
     public JsonNode importables(String q, int page, int pageSize) {
         JsonNode reponse = importables.importables(q, page, pageSize);
         // Aperçu : catégorie que l'application proposera pour chaque désignation (ou « ignoré »)
@@ -105,7 +104,6 @@ public class CubixLingeImportService {
         return config;
     }
 
-    /** URL de l'API CUBIX, déduite de l'URL configurée pour les linges (sans le « /Linges » final). */
     private String baseApi() {
         String url = integrationService.urlComplete(Referentiel.LINGE);
         int fin = url.indexOf('?');

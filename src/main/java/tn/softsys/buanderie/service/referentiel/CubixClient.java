@@ -30,15 +30,12 @@ public class CubixClient {
     public static final String ENTETE_JETON = "X-Cubix-Token";
     private static final String REPONSE_OK = "-[OK]-";
 
-    /** Réponse de Login/Mobile : le jeton et les codes de privilège (LIG…) qui suivent dans le tableau. */
     public record Connexion(String jeton, List<String> privileges) { }
 
-    /** Réponse de Login/MobileBadge : jeton, login du compte, droits. */
     public record ConnexionBadge(String jeton, String login, boolean administrateur, List<String> privileges) { }
 
     public record Identite(Long id, String nom, boolean administrateur, String codeBarre) { }
 
-    /** Une étape du process CUBIX : catégorie (0 collage … 7 livraison) et ids du personnel habilité. */
     public record Etape(Long id, String nom, int categorie, List<Long> personnelIds) { }
 
     private final ObjectMapper objectMapper;
@@ -50,7 +47,6 @@ public class CubixClient {
     @Value("${cubix.chemin-login:/Login/Mobile}")
     private String cheminLogin;
 
-    /** Clé partagée avec CUBIX (web.config : CleBadge) : seul ce serveur peut demander une connexion par badge. */
     @Value("${cubix.cle-badge:}")
     private String cleBadge;
 
@@ -67,7 +63,6 @@ public class CubixClient {
         this.restTemplate = new RestTemplate(fabrique);
     }
 
-    /** Se connecte à CUBIX et renvoie le jeton avec les privilèges. */
     public Connexion seConnecter(String login, String motDePasse) {
         String base = base();
         URI uri = UriComponentsBuilder.fromUriString(base + cheminLogin)
@@ -109,7 +104,6 @@ public class CubixClient {
         return new Connexion(racine.get(1).asText().trim(), privileges);
     }
 
-    /** Connexion par badge : CUBIX renvoie le même jeton qu'avec login et mot de passe, sans que le mot de passe circule. */
     public ConnexionBadge seConnecterParBadge(String codeBarre) {
         if (cleBadge == null || cleBadge.isBlank()) {
             throw new BusinessException("Connexion par badge non configurée : définissez cubix.cle-badge (CUBIX_CLE_BADGE).");
@@ -160,7 +154,6 @@ public class CubixClient {
         return new ConnexionBadge(jeton, login, r.path("administrateur").asBoolean(false), privileges);
     }
 
-    /** Vérifie le jeton et donne l'utilisateur (Ping). */
     public Identite ping(String jeton) {
         JsonNode racine = get("/Ping", jeton);
         JsonNode u = racine.path("utilisateur");
@@ -169,7 +162,6 @@ public class CubixClient {
                 u.path("codeBarre").isNull() || u.path("codeBarre").isMissingNode() ? null : u.path("codeBarre").asText());
     }
 
-    /** Étapes du process avec le personnel habilité. */
     public List<Etape> etapes(String jeton) {
         JsonNode items = get("/Etapes", jeton).path("items");
         List<Etape> etapes = new ArrayList<>();
@@ -181,7 +173,6 @@ public class CubixClient {
         return etapes;
     }
 
-    // ------------------------------------------------------------------------------------------
 
     private JsonNode get(String action, String jeton) {
         if (jeton == null || jeton.isBlank()) {

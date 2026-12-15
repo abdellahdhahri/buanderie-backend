@@ -41,15 +41,11 @@ public class CubixMachineEtatService {
     private static final int CATEGORIE_SECHAGE = 4;
     private static final String MOTIF = "Synchronisation Buanderie";
 
-    /**
-     * Début d'un lavage : ValiderEtape(Lavage) fait passer les linges à l'étape Lavage dans CUBIX ET démarre le laveur.
-     * Sans linge importé de CUBIX, on retombe sur DemarrerMachine seul. Bloquant.
-     */
+
     public void demarrerLavage(Machine machine, List<Linge> linges, Integer dureeMinutes, Personnel agent) {
         validerEtape(CATEGORIE_LAVAGE, machine, linges, dureeMinutes, agent);
     }
 
-    /** Début d'un séchage : ValiderEtape(Séchage) arrête le laveur d'origine et démarre le séchoir. Bloquant. */
     public void demarrerSechage(Machine sechoir, List<Linge> linges, Integer dureeMinutes, Personnel agent) {
         validerEtape(CATEGORIE_SECHAGE, sechoir, linges, dureeMinutes, agent);
     }
@@ -113,9 +109,7 @@ public class CubixMachineEtatService {
         }
         MultiValueMap<String, String> champs = new LinkedMultiValueMap<>();
         champs.add("id", machine.getIdExterne());
-        // La fin d'un cycle (lavage ou séchage) ne doit pas être bloquée par CUBIX : session
-        // absente après un redémarrage du serveur, jeton expiré, CUBIX injoignable...
-        // Sinon le cycle reste « en cours » et le frontend déconnecte l'agent.
+
         try {
             connecteur.ecrireFormulaire(importService.baseApi() + "/ArreterMachine", config, champs);
         } catch (RuntimeException e) {
@@ -123,7 +117,6 @@ public class CubixMachineEtatService {
         }
     }
 
-    /** La configuration si l'appel à CUBIX s'applique à cette machine, sinon null (machine ou mode interne). */
     private ConfigurationIntegration configurationSiActif(Machine machine) {
         if (machine == null || machine.getSource() != SourceDonnee.EXTERNE || machine.getIdExterne() == null) {
             return null;

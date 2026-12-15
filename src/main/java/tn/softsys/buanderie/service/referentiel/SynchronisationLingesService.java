@@ -51,7 +51,6 @@ public class SynchronisationLingesService {
 
     private final Object verrou = new Object();
 
-    /** Importateur de la synchronisation en cours (protégé par le verrou). */
     private Long importeurId;
     private String importeurNom;
 
@@ -83,7 +82,6 @@ public class SynchronisationLingesService {
         return synchroniser(declencheur, null, null);
     }
 
-    /** Les linges créés pendant cette exécution sont attribués à l'agent qui a lancé l'import. */
     public JournalSynchronisation synchroniser(String declencheur, Long personnelId, String personnelNom) {
         synchronized (verrou) {
             this.importeurId = personnelId;

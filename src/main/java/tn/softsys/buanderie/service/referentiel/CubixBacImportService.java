@@ -20,10 +20,7 @@ import tn.softsys.buanderie.entity.enums.TypeAuthentification;
 import tn.softsys.buanderie.entity.enums.TypeConnecteur;
 import tn.softsys.buanderie.exception.BusinessException;
 
-/**
- * Import des bacs « à la CUBIX » : Importables, puis ImporterBacs (catégorie 15 + ligne Linge_Bac), puis relecture de Bacs.
- * Mode EXTERNE, connecteur CUBIX, authentification CUBIX uniquement.
- */
+
 @Service
 @RequiredArgsConstructor
 public class CubixBacImportService {

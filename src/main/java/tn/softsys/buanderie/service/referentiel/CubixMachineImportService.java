@@ -37,7 +37,6 @@ public class CubixMachineImportService {
     private final SynchronisationMachinesService synchronisationMachines;
     private final ImportateurResolver importateurResolver;
 
-    /** Immobilisations importables (Categorie = 0, famille Linge). */
     public JsonNode importables(String q, int page, int pageSize) {
         ConfigurationIntegration config = exigerModeCubix();
         UriComponentsBuilder url = UriComponentsBuilder.fromUriString(baseApi() + "/Importables")
@@ -49,7 +48,6 @@ public class CubixMachineImportService {
         return connecteur.lireJson(url.build().encode().toUriString(), config);
     }
 
-    /** Importe la sélection dans CUBIX puis relit les machines pour les enregistrer localement. */
     public Map<String, Object> importer(List<MachineImportRequest> demandes, Long personnelId, String personnelNom) {
         ConfigurationIntegration config = exigerModeCubix();
 
@@ -127,7 +125,6 @@ public class CubixMachineImportService {
         return config;
     }
 
-    /** URL de l'API CUBIX, déduite de l'URL configurée pour les machines (sans le « /Machines » final). */
     String baseApi() {
         String url = integrationService.urlComplete(Referentiel.MACHINE);
         int fin = url.indexOf('?');

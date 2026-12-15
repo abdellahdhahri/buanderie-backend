@@ -15,7 +15,7 @@ import tn.softsys.buanderie.service.management.TriParametreService;
 public class TriParametreController {
 
     private final TriParametreService service;
-S
+
     @GetMapping
     public Map<String, Object> lire() {
         return service.lireParametres();

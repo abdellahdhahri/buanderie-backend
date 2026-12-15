@@ -10,22 +10,17 @@ import tn.softsys.buanderie.entity.RegleCategorieLinge;
 import tn.softsys.buanderie.entity.enums.CategLinge;
 import tn.softsys.buanderie.repository.RegleCategorieLingeRepository;
 
-/**
- * Déduit la catégorie d'un linge de sa désignation, à partir des règles paramétrables
- * (table regles_categorie_linge). Sans règle en base, les règles par défaut s'appliquent.
- */
+
 @Service
 @RequiredArgsConstructor
 public class CategLingeResolver {
 
-    /** Résultat : catégorie proposée, ou « ignorer » quand l'article n'est pas du linge. */
     public record Resolution(CategLinge categorie, boolean ignorer, Long regleId) {}
 
     private final RegleCategorieLingeRepository repository;
 
     private volatile List<RegleCategorieLinge> cache;
 
-    /** À appeler après toute modification des règles. */
     public void invalider() {
         cache = null;
     }
@@ -62,7 +57,6 @@ public class CategLingeResolver {
         return new Resolution(CategLinge.AUTRE, false, null);
     }
 
-    /** Catégorie seule (AUTRE si aucune règle ne correspond ou si l'article est à ignorer). */
     public CategLinge resoudre(String designation) {
         Resolution r = analyser(designation);
         return r.ignorer() || r.categorie() == null ? CategLinge.AUTRE : r.categorie();
@@ -81,7 +75,6 @@ public class CategLingeResolver {
                 .trim();
     }
 
-    // ───────────── Règles par défaut (aussi utilisées pour préremplir la table) ─────────────
 
     private static RegleCategorieLinge r(int priorite, String mot, String mot2, CategLinge categorie) {
         return RegleCategorieLinge.builder().priorite(priorite).motCle(mot).motCle2(mot2).categorie(categorie).build();

@@ -158,7 +158,6 @@ public class SynchronisationEmplacementsService {
         return fin >= 0 ? url.substring(0, fin) : url;
     }
 
-    /** API CUBIX Arsenaux : les emplacements sont imbriqués ; on en fait une liste à plat avec l'id de l'arsenal parent. */
     private List<JsonNode> aplatirEmplacements(List<JsonNode> arsenaux) {
         List<JsonNode> resultat = new java.util.ArrayList<>();
         for (JsonNode arsenal : arsenaux) {

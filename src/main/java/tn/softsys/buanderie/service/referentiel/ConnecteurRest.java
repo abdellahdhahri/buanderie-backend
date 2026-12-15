@@ -102,7 +102,6 @@ public class ConnecteurRest {
                 break;
             }
 
-            // Nouvelle API CUBIX (BuanderieApi) : {ok, total, page, pageSize, items}
             JsonNode ok = naviguer(racine, "ok");
             if (ok != null && ok.isBoolean()) {
                 JsonNode totalApi = naviguer(racine, "total");
@@ -139,9 +138,7 @@ public class ConnecteurRest {
         return tous;
     }
 
-    /**
-     * Appel GET. Avec la connexion CUBIX, un jeton refusé (401) est redemandé une fois, puis l'appel est rejoué.
-     */
+
     private String appeler(String url, ConfigurationIntegration config) {
         try {
             return restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(entetes(config, url)), String.class).getBody();
@@ -159,25 +156,19 @@ public class ConnecteurRest {
         }
     }
 
-    /** Lecture GET d'une réponse JSON complète (utile pour les listes paginées gardées telles quelles). */
     public JsonNode lireJson(String url, ConfigurationIntegration config) {
         return lireRacine(url, config);
     }
 
-    /** Écriture POST JSON (ex. ImporterMachines) avec les mêmes en-têtes d'authentification que les lectures. */
     public JsonNode ecrireJson(String url, ConfigurationIntegration config, Object corps) {
         return envoyer(url, config, corps, MediaType.APPLICATION_JSON);
     }
 
-    /** Écriture POST en formulaire (clé=valeur, une clé répétée pour une liste) : le plus fiable avec ASP.NET MVC. */
     public JsonNode ecrireFormulaire(String url, ConfigurationIntegration config, MultiValueMap<String, String> champs) {
         return envoyer(url, config, champs, MediaType.APPLICATION_FORM_URLENCODED);
     }
 
-    /**
-     * Écriture en formulaire SANS jeton : pour ValiderEtape, ouvert comme la stérilisation (l'agent est identifié par
-     * son badge côté CUBIX, qui contrôle son habilitation à l'étape).
-     */
+
     public JsonNode ecrireFormulaireSansJeton(String url, MultiValueMap<String, String> champs) {
         HttpHeaders headers = new HttpHeaders();
         headers.setAccept(List.of(MediaType.APPLICATION_JSON));
@@ -198,7 +189,6 @@ public class ConnecteurRest {
         }
     }
 
-    /** Début d'une réponse non JSON (titre de la page HTML si présent), pour le diagnostic. */
     private String extrait(String corps) {
         if (corps == null) {
             return "(vide)";
@@ -231,7 +221,6 @@ public class ConnecteurRest {
         }
     }
 
-    /** Message lisible à partir d'une erreur CUBIX {"ok":false,"code":"...","message":"..."}. */
     private BusinessException erreurCubix(HttpStatusCodeException e) {
         String message = null;
         String corps = e.getResponseBodyAsString();
@@ -344,8 +333,7 @@ public class ConnecteurRest {
                 }
             }
             case CUBIX -> {
-                // Seule BuanderieApi exige le jeton ; les lectures /Importer/ (services, chambres, lits,
-                // lits infectés, personnel) sont ouvertes dans CUBIX et se synchronisent sans session.
+
                 if (url == null || !url.contains("/BuanderieApi/")) {
                     break;
                 }

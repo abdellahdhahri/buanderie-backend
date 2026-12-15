@@ -37,11 +37,9 @@ public class SynchronisationLitsInfectesService {
 
     private final Object verrou = new Object();
 
-    /** Au plus ce nombre de lits peut redevenir « non infecté » en une synchronisation, sans autre contrôle. */
     @org.springframework.beans.factory.annotation.Value("${lits-infectes.retraits-autorises:5}")
     private int retraitsAutorises;
 
-    /** Au-delà, la synchronisation est refusée si plus de ce pourcentage des lits infectés est retiré d'un coup. */
     @org.springframework.beans.factory.annotation.Value("${lits-infectes.seuil-retrait-pct:50}")
     private int seuilRetraitPct;
 

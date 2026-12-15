@@ -42,7 +42,6 @@ public class CubixArsenalImportService {
     private final ArsenalRepository arsenalRepository;
     private final EmplacementRepository emplacementRepository;
 
-    /** Vrai si l'application travaille en mode CUBIX (sert aux écrans et à la création d'emplacements). */
     public boolean actif() {
         ConfigurationIntegration config = integrationService.getConfiguration();
         return config.getMode() == ModeSource.EXTERNE
@@ -54,7 +53,6 @@ public class CubixArsenalImportService {
         return importables.importables(q, page, pageSize);
     }
 
-    /** Importe les arsenaux choisis (avec leurs emplacements) puis relit arsenaux et emplacements. */
     public Map<String, Object> importer(ArsenalImportRequest demande) {
         ConfigurationIntegration config = exigerModeCubix();
 
@@ -80,7 +78,6 @@ public class CubixArsenalImportService {
         return resultat;
     }
 
-    /** Ajoute des emplacements à un arsenal déjà importé : dans CUBIX d'abord, puis relecture. */
     public Map<String, Object> ajouterEmplacements(Long arsenalId, List<String> noms) {
         ConfigurationIntegration config = exigerModeCubix();
 
@@ -110,7 +107,6 @@ public class CubixArsenalImportService {
         return resultat;
     }
 
-    /** Création d'un emplacement depuis notre application en mode CUBIX : créé dans CUBIX, puis relu ici. */
     public EmplacementDetailDTO creerEmplacement(EmplacementDetailDTO dto) {
         if (dto.getArsenalId() == null) {
             throw new BusinessException("L'arsenal de l'emplacement est obligatoire.");
@@ -135,7 +131,6 @@ public class CubixArsenalImportService {
                         "L'emplacement a été créé dans CUBIX mais n'a pas pu être relu : relancez la synchronisation des emplacements."));
     }
 
-    // ------------------------------------------------------------------------------------------
 
     private Map<String, Object> relire() {
         Map<String, Object> r = new LinkedHashMap<>();

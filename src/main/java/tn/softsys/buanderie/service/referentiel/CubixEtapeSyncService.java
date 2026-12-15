@@ -34,17 +34,12 @@ import tn.softsys.buanderie.repository.EnvoiCubixRepository;
 import tn.softsys.buanderie.repository.PersonnelRepository;
 import tn.softsys.buanderie.security.CubixTokenStore;
 
-/**
- * Reporte dans CUBIX (ValiderEtape) le tri, le pliage, le stockage et la livraison d'un linge importé de CUBIX.
- * Non bloquant : l'opération locale est déjà validée ; en cas d'échec, l'envoi est mis en attente (table envois_cubix)
- * et peut être renvoyé. Le lavage et le séchage ne passent pas ici (ils sont bloquants, voir CubixMachineEtatService).
- */
+
 @Slf4j
 @Service
 public class CubixEtapeSyncService {
 
     private static final String MOTIF = "Synchronisation Buanderie";
-    /** Catégories d'étape CUBIX : 0 collage, 1 réception, 2 tri, 5 pliage, 6 stockage, 7 livraison. */
     private static final Map<TypeOperation, Integer> CATEGORIES = Map.of(
             TypeOperation.COLLECTE, 0,
             TypeOperation.DECLARATION_SAC_INFECTE, 0,
@@ -86,10 +81,7 @@ public class CubixEtapeSyncService {
         this.transactionNouvelle.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
-    /**
-     * Appelé à l'écriture d'une ligne d'historique : prépare l'envoi (sans requête de lecture lourde) puis le
-     * déclenche après la validation de la transaction locale. Ne lève jamais d'exception.
-     */
+
     public void planifier(HistoriqueLinge h) {
         try {
             Integer categorie = h == null ? null : CATEGORIES.get(h.getTypeOperation());
@@ -182,7 +174,6 @@ public class CubixEtapeSyncService {
         }
     }
 
-    /** Renvoie tous les envois en attente avec le jeton de l'utilisateur connecté. */
     public Map<String, Object> renvoyerTout() {
         exigerActif();
         int ok = 0;
