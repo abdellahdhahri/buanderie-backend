@@ -42,6 +42,12 @@ public class CollecteLinge {
     @Column(name = "numero_sac_infecte", length = 30)
     private String numeroSacInfecte;
 
+    @Column(name = "lit_id_avant")
+    private Long litIdAvant;
+
+    @Column(name = "chambre_id_avant")
+    private Long chambreIdAvant;
+
     @PrePersist
     public void prePersist() {
         dateScan = LocalDateTime.now();

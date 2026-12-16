@@ -246,14 +246,6 @@ public class CollecteChambreService {
             lits = Collections.emptyList();
         }
 
-
-        // une chambre sans lit reste collectable (linges de chambre)
-
-
-        // ========================================================
-        // CONSTRUIRE LES LITS AVEC LEURS LINGES LIVRE
-        // ========================================================
-
         List<Map<String, Object>> litsDto =
                 new ArrayList<>();
 
@@ -268,11 +260,6 @@ public class CollecteChambreService {
             Long litId = lit.getId();
 
 
-            // ----------------------------------------------------
-            // Vérification supplémentaire :
-            // le lit doit appartenir à la chambre
-            // ----------------------------------------------------
-
             if (lit.getChambreId() != null
                     && !Objects.equals(
                     lit.getChambreId(),
@@ -283,20 +270,6 @@ public class CollecteChambreService {
             }
 
 
-            // ----------------------------------------------------
-            // POSTGRESQL :
-            // récupérer les linges LIVRE de CE LIT
-            //
-            // IMPORTANT :
-            // PAS DE SERVICE ID.
-            //
-            // Le lien est :
-            //
-            // Linge.litId
-            //             ↓
-            //       Cubix Lit.id
-            //
-            // ----------------------------------------------------
 
             List<Linge> linges =
                     lingeRepo.findByLitIdInAndEtat(
@@ -310,19 +283,11 @@ public class CollecteChambreService {
             }
 
 
-            // ----------------------------------------------------
-            // Ne garder que les linges non traités
-            // dans la collecte courante.
-            //
-            // Ici la collecte n'existe pas encore.
-            // Donc tous les LIVRE sont conservés.
-            // ----------------------------------------------------
+
 
             List<Linge> lingesLivre =
                     new ArrayList<>(linges);
 
-            // Un linge déclaré « propre » lors d'une collecte précédente garde le statut PROPRE :
-            // on le remet à zéro à l'ouverture d'une nouvelle collecte pour qu'il soit de nouveau collectable.
             for (Linge l : lingesLivre) {
                 if (l.getStatutCollecte() == StatutCollecteLinge.PROPRE) {
                     l.setStatutCollecte(null);
@@ -330,70 +295,9 @@ public class CollecteChambreService {
                 }
             }
 
-
-            // ----------------------------------------------------
-            // DEBUG
-            // ----------------------------------------------------
-
-            System.out.println(
-                    "=================================================="
-            );
-
-            System.out.println(
-                    "CHAMBRE CUBIX ID = " + chambreId
-            );
-
-            System.out.println(
-                    "CHAMBRE CODE = " + chambre.getCode()
-            );
-
-            System.out.println(
-                    "LIT CUBIX ID = " + litId
-            );
-
-            System.out.println(
-                    "LIT CODE = " + s(lit.getCode())
-            );
-
-            System.out.println(
-                    "NB LINGES LIVRE = " + lingesLivre.size()
-            );
-
-
-            for (Linge linge : lingesLivre) {
-
-                System.out.println(
-                        "LINGE ID = "
-                                + linge.getId()
-                                + " | CODE = "
-                                + linge.getCodeBarre()
-                                + " | LIT_SQL = "
-                                + linge.getLitId()
-                                + " | CHAMBRE_SQL = "
-                                + linge.getChambreId()
-                                + " | ETAT = "
-                                + linge.getEtat()
-                );
-            }
-
-            System.out.println(
-                    "=================================================="
-            );
-
-
-            // ----------------------------------------------------
-            // Si aucun linge LIVRE sur ce lit,
-            // on ne l'affiche pas.
-            // ----------------------------------------------------
-
             if (lingesLivre.isEmpty()) {
                 continue;
             }
-
-
-            // ----------------------------------------------------
-            // CONSTRUIRE LE DTO DU LIT
-            // ----------------------------------------------------
 
             Map<String, Object> litMap =
                     new LinkedHashMap<>();
@@ -419,10 +323,6 @@ public class CollecteChambreService {
                     lingesLivre.size()
             );
 
-
-            // ----------------------------------------------------
-            // LINGES
-            // ----------------------------------------------------
 
             List<Map<String, Object>> lingesDto =
                     lingesLivre
@@ -470,10 +370,6 @@ public class CollecteChambreService {
         }
 
 
-        // ========================================================
-        // LINGES DE CHAMBRE (sans lit) : LIVRE avec chambreId, litId null
-        // ========================================================
-
         List<Linge> lingesChambre = lingesDeChambre(chambreId);
 
         Map<String, Object> chambreMap = new LinkedHashMap<>();
@@ -492,9 +388,7 @@ public class CollecteChambreService {
                     .collect(Collectors.toList()));
         }
 
-        // ========================================================
-        // AUCUN LINGE DANS LA CHAMBRE
-        // ========================================================
+
 
         if (litsDto.isEmpty() && lingesChambre.isEmpty()) {
 
@@ -505,9 +399,6 @@ public class CollecteChambreService {
         }
 
 
-        // ========================================================
-        // CALCUL DU NOMBRE TOTAL
-        // ========================================================
 
         int nbLinges =
                 litsDto
@@ -586,7 +477,6 @@ public class CollecteChambreService {
         );
     }
 
-    /** Linges LIVRE posés sur la chambre elle-même (sans lit). */
     private List<Linge> lingesDeChambre(Long chambreId) {
         List<Linge> l = lingeRepo.findByChambreIdAndEtat(chambreId, EtatLinge.LIVRE);
         if (l == null) {
@@ -595,10 +485,7 @@ public class CollecteChambreService {
         return l.stream().filter(x -> x.getLitId() == null).collect(Collectors.toList());
     }
 
-    /**
-     * Collecte des linges de chambre (sans lit) : l'agent scanne le bac (ou le sac infecté)
-     * puis les linges ; si lingeIds est vide, tous les linges de chambre restants sont pris.
-     */
+
     @Transactional
     public Map<String, Object> traiterLingesChambre(
             Long collecteId,
@@ -659,6 +546,8 @@ public class CollecteChambreService {
         List<String> codes = new ArrayList<>();
         for (Linge linge : linges) {
             EtatLinge ancien = linge.getEtat();
+            Long litAvant = linge.getLitId();
+            Long chambreAvant = linge.getChambreId();
             linge.setBac(bac);
             linge.setEtat(nouvelEtat);
             linge.setStatutCollecte(statut);
@@ -670,6 +559,7 @@ public class CollecteChambreService {
             collecteLingeRepo.save(CollecteLinge.builder()
                     .collecte(collecte).linge(linge).typeCollecte(typeCollecte)
                     .numeroSacInfecte(infecte ? bac.getCode() : null)
+                    .litIdAvant(litAvant).chambreIdAvant(chambreAvant)
                     .dateScan(LocalDateTime.now()).build());
 
             historiqueRepo.save(HistoriqueLinge.builder()
@@ -921,6 +811,8 @@ public class CollecteChambreService {
             EtatLinge ancienEtat =
                     linge.getEtat();
 
+            Long litAvant = linge.getLitId();
+            Long chambreAvant = linge.getChambreId();
 
             linge.setBac(bac);
 
@@ -973,6 +865,9 @@ public class CollecteChambreService {
                                             : null
                             )
 
+                            .litIdAvant(litAvant)
+                            .chambreIdAvant(chambreAvant)
+
                             .dateScan(
                                     LocalDateTime.now()
                             )
@@ -1002,9 +897,9 @@ public class CollecteChambreService {
                             .typeOperation(
                                     infecte
                                             ? TypeOperation
-                                            .DECLARATION_SAC_INFECTE
+                                              .DECLARATION_SAC_INFECTE
                                             : TypeOperation
-                                            .COLLECTE
+                                              .COLLECTE
                             )
 
                             .dateOperation(
@@ -1140,9 +1035,7 @@ public class CollecteChambreService {
     }
 
 
-    // ============================================================
-    // DÉCLARER MANQUANT
-    // ============================================================
+
 
     @Transactional
     public Map<String, Object> declarerManquant(
@@ -1279,6 +1172,56 @@ public class CollecteChambreService {
     }
 
     @Transactional
+    public Map<String, Object> annulerLingeScanne(Long collecteId, String codeBarre) {
+        Collecte collecte = findC(collecteId);
+        if (collecte.getEtatCollecte() == EtatCollecte.CLOTUREE) {
+            throw new BusinessException("La collecte est clôturée : le scan ne peut plus être annulé.");
+        }
+        Linge linge = lingeRepo.findByCodeBarre(codeBarre)
+                .orElseThrow(() -> new BusinessException("Linge introuvable : " + codeBarre));
+        CollecteLinge item = collecteLingeRepo.findByCollecte_Id(collecteId).stream()
+                .filter(i -> i.getLinge().getId().equals(linge.getId()))
+                .findFirst()
+                .orElseThrow(() -> new BusinessException(
+                        "Le linge " + codeBarre + " n'a pas été scanné dans cette collecte."));
+        if (linge.getEtat() != EtatLinge.COLLECTE && linge.getEtat() != EtatLinge.INFECTE_COLLECTE) {
+            throw new BusinessException("Le linge " + codeBarre + " est déjà passé à l'étape suivante ("
+                    + linge.getEtat() + ") : annulation impossible.");
+        }
+        // état d'avant le scan, lu dans l'historique de cette collecte
+        EtatLinge avant = historiqueRepo.findByLingeIdOrderByDateOperationDesc(linge.getId()).stream()
+                .filter(h -> h.getCollecte() != null && h.getCollecte().getId().equals(collecteId))
+                .filter(h -> h.getTypeOperation() == TypeOperation.COLLECTE
+                        || h.getTypeOperation() == TypeOperation.DECLARATION_SAC_INFECTE)
+                .map(HistoriqueLinge::getEtatAvant)
+                .findFirst()
+                .orElseThrow(() -> new BusinessException(
+                        "État d'avant le scan introuvable pour " + codeBarre + " : annulation impossible."));
+
+        EtatLinge actuel = linge.getEtat();
+        linge.setEtat(avant);
+        linge.setBac(null);
+        linge.setStatutCollecte(null);
+        linge.setTypeCollecte(null);
+        // le linge retourne sur son lit (collectes faites avant ce correctif : chambre de la collecte)
+        linge.setLitId(item.getLitIdAvant());
+        linge.setChambreId(item.getChambreIdAvant() != null ? item.getChambreIdAvant() : collecte.getChambreId());
+        lingeRepo.save(linge);
+        collecteLingeRepo.delete(item);
+
+        historiqueRepo.save(HistoriqueLinge.builder()
+                .linge(linge).etatAvant(actuel).etatApres(avant)
+                .personnelId(collecte.getPersonnelId())
+                .typeOperation(TypeOperation.CHANGEMENT_ETAT_LINGE)
+                .dateOperation(LocalDateTime.now())
+                .collecte(collecte)
+                .observations("Annulation du scan de collecte")
+                .build());
+
+        return Map.of("codeBarre", codeBarre, "etatRestaure", avant.name());
+    }
+
+    @Transactional
     public Map<String, Object> annulerCollecteSiVide(
             Long collecteId) {
 
@@ -1323,10 +1266,6 @@ public class CollecteChambreService {
         );
     }
 
-
-    // ============================================================
-    // CLÔTURER
-    // ============================================================
 
     @Transactional
     public Map<String, Object> cloturer(
@@ -1515,9 +1454,7 @@ public class CollecteChambreService {
     }
 
 
-    // ============================================================
-    // FIND COLLECTE
-    // ============================================================
+
 
     private Collecte findC(Long id) {
 
@@ -1541,9 +1478,7 @@ public class CollecteChambreService {
     }
 
 
-    // ============================================================
-    // FIND LINGE
-    // ============================================================
+
 
     private Linge findL(String code) {
 
@@ -1570,9 +1505,6 @@ public class CollecteChambreService {
     }
 
 
-    // ============================================================
-    // VÉRIFIER SI LE LINGE A DÉJÀ ÉTÉ TRAITÉ
-    // ============================================================
 
     private boolean done(
             Long collecteId,
@@ -1586,9 +1518,7 @@ public class CollecteChambreService {
     }
 
 
-    // ============================================================
-    // COMPTER UN TYPE
-    // ============================================================
+
 
     private long cnt(
             List<CollecteLinge> items,
@@ -1603,9 +1533,7 @@ public class CollecteChambreService {
     }
 
 
-    // ============================================================
-    // STRING NULL SAFE
-    // ============================================================
+
 
     private String s(String value) {
 
@@ -1773,6 +1701,8 @@ public class CollecteChambreService {
         );
 
 
+        Long litAvant = linge.getLitId();
+        Long chambreAvant = linge.getChambreId();
         linge.setLitId(null);
         linge.setChambreId(null);
 
@@ -1783,6 +1713,8 @@ public class CollecteChambreService {
                 CollecteLinge.builder()
                         .collecte(collecte)
                         .linge(linge)
+                        .litIdAvant(litAvant)
+                        .chambreIdAvant(chambreAvant)
                         .typeCollecte(TypeCollecte.INFECTE)
                         .numeroSacInfecte(
                                 bacInfecte.getCode()

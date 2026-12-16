@@ -1,4 +1,3 @@
-
 package tn.softsys.buanderie.controller;
 
 import lombok.RequiredArgsConstructor;
@@ -109,6 +108,13 @@ public class CollecteChambreController {
                 service.cloturer(collecteId)
         );
     }
+    @PostMapping("/{collecteId}/annuler-linge")
+    public ResponseEntity<Map<String, Object>> annulerLingeScanne(
+            @PathVariable Long collecteId,
+            @RequestParam String codeBarre) {
+        return ResponseEntity.ok(service.annulerLingeScanne(collecteId, codeBarre));
+    }
+
     @PostMapping("/{collecteId}/annuler-si-vide")
     public ResponseEntity<Map<String, Object>> annulerCollecteSiVide(
             @PathVariable Long collecteId) {
@@ -136,4 +142,3 @@ public class CollecteChambreController {
         return ResponseEntity.ok(result);
     }
 }
-
