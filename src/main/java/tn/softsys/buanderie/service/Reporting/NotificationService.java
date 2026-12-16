@@ -54,8 +54,6 @@ public class NotificationService {
 
 
 
-    /** Écart ou linge incorrect à la réception en office propre. Transaction propre : la notification reste
-     *  enregistrée même si l'opération de l'agent est refusée (rollback). */
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
     public void notifierEcartReception(String titre, String message, Linge linge) {
         if (message.length() > 500) {

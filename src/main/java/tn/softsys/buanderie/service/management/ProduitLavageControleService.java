@@ -30,7 +30,6 @@ public class ProduitLavageControleService {
     private final ProduitNettoyageService produitService;
     private final CycleLavageService cycleService;
 
-    /** Critère de lavage d'un bac : INFECTE (prioritaire), sinon groupe de lavage BLANC ou COULEUR. */
     @Transactional(readOnly = true)
     public String critereDuBac(String codeBac, boolean infecteForce) {
         Bac bac = bacRepository.findByCode(codeBac)
@@ -42,7 +41,6 @@ public class ProduitLavageControleService {
         return cycleService.groupeDuBac(bac).name();
     }
 
-    /** Produits actifs autorisés pour ce bac (aide à l'écran). */
     @Transactional(readOnly = true)
     public Map<String, Object> autorises(String codeBac) {
         String critere = critereDuBac(codeBac, false);
@@ -57,7 +55,6 @@ public class ProduitLavageControleService {
         return rep;
     }
 
-    /** Scan d'un produit : valide s'il existe, est actif et autorisé pour ce bac ; sinon erreur explicite. */
     @Transactional(readOnly = true)
     public Map<String, Object> scanner(String codeBac, String codeProduit, boolean infecteForce) {
         String critere = critereDuBac(codeBac, infecteForce);
@@ -102,7 +99,6 @@ public class ProduitLavageControleService {
         return produits;
     }
 
-    /** Un bac qui rejoint un cycle en cours doit accepter les produits déjà utilisés par ce cycle. */
     @Transactional(readOnly = true)
     public void verifierBacPourCycle(String codeBac, List<ProduitNettoyage> produitsDuCycle) {
         String critere = critereDuBac(codeBac, false);

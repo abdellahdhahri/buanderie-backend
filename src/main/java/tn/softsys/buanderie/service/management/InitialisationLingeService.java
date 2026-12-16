@@ -27,10 +27,7 @@ import tn.softsys.buanderie.repository.LingeRepository;
 import tn.softsys.buanderie.repository.LitRepository;
 import tn.softsys.buanderie.repository.PersonnelRepository;
 
-/**
- * Initialisation des linges importés : état de départ, emplacement (STOCKE) ou lit/chambre (LIVRE).
- * Les linges déjà engagés dans un processus (lavage, collecte, bac...) sont refusés.
- */
+
 @Service
 @RequiredArgsConstructor
 public class InitialisationLingeService {

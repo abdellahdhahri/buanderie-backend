@@ -22,7 +22,6 @@ import tn.softsys.buanderie.repository.LingeRepository;
 import tn.softsys.buanderie.repository.RegleCategorieLingeRepository;
 import tn.softsys.buanderie.service.referentiel.CategLingeResolver;
 
-/** Gestion des règles de reconnaissance des catégories de linge et recalcul des catégories existantes. */
 @Service
 @RequiredArgsConstructor
 public class RegleCategorieLingeService {
@@ -33,7 +32,6 @@ public class RegleCategorieLingeService {
     private final CategLingeResolver resolver;
     private final LingeRepository lingeRepository;
 
-    /** Au premier démarrage, la table est préremplie avec les règles par défaut. */
     @EventListener(ApplicationReadyEvent.class)
     public void initialiser() {
         try {
@@ -98,7 +96,6 @@ public class RegleCategorieLingeService {
         }
     }
 
-    /** Test d'une désignation : quelle catégorie serait proposée, et par quelle règle. */
     public Map<String, Object> tester(String designation) {
         CategLingeResolver.Resolution res = resolver.analyser(designation);
         Map<String, Object> rep = new LinkedHashMap<>();
@@ -109,10 +106,7 @@ public class RegleCategorieLingeService {
         return rep;
     }
 
-    /**
-     * Recalcule la catégorie des linges importés. simulation = true : rien n'est enregistré.
-     * portee AUTRE : seuls les linges classés AUTRE ou sans catégorie ; TOUS : tous les linges importés.
-     */
+
     @Transactional
     public Map<String, Object> recalculer(boolean simulation, String portee) {
         boolean tous = "TOUS".equalsIgnoreCase(portee);

@@ -31,7 +31,6 @@ public class ProduitNettoyageService {
         return repository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Produit de nettoyage", id));
     }
 
-    /** Produit scanné : retrouvé par son code-barres, il doit être actif. */
     public ProduitNettoyage getParCode(String codeBarre) {
         String code = codeBarre == null ? "" : codeBarre.trim();
         ProduitNettoyage p = repository.findByCodeBarre(code)
@@ -74,7 +73,6 @@ public class ProduitNettoyageService {
         return repository.save(p);
     }
 
-    /** Supprime le produit ; s'il a déjà servi dans un lavage, il est seulement désactivé (historique conservé). */
     @Transactional
     public void supprimer(Long id) {
         ProduitNettoyage p = get(id);
@@ -86,7 +84,6 @@ public class ProduitNettoyageService {
         }
     }
 
-    /** Vérifie que les produits existent et sont actifs (avant de démarrer le cycle). */
     public List<ProduitNettoyage> verifier(List<Long> ids) {
         List<ProduitNettoyage> produits = new ArrayList<>();
         if (ids == null) {
@@ -130,7 +127,6 @@ public class ProduitNettoyageService {
         }
     }
 
-    /** « blanc, couleur » → « BLANC,COULEUR » ; refuse toute valeur hors INFECTE / BLANC / COULEUR. */
     private String normaliserUtilisePour(String valeur) {
         if (valeur == null || valeur.isBlank()) {
             return null;

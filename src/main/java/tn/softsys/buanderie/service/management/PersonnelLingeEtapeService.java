@@ -44,7 +44,6 @@ public class PersonnelLingeEtapeService {
     }
 
 
-    /** Tous les agents de la buanderie : ceux qui figurent dans personnel_linge_etape, avec leurs étapes. */
     @Transactional(readOnly = true)
     public List<tn.softsys.buanderie.dto.AgentBuanderieDto> getAgentsAvecEtapes() {
         List<PersonnelLingeEtape> associations = personnelLingeEtapeRepository.findAll();

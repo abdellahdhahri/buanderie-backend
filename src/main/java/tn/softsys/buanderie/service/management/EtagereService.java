@@ -29,7 +29,6 @@ import tn.softsys.buanderie.repository.LingeRepository;
 import tn.softsys.buanderie.repository.PersonnelRepository;
 import tn.softsys.buanderie.repository.ServiceRepository;
 
-/** Stockage temporaire en buanderie : étagères par service, rangement des linges pliés. */
 @Service
 @RequiredArgsConstructor
 public class EtagereService {
@@ -40,7 +39,6 @@ public class EtagereService {
     private final PersonnelRepository personnelRepository;
     private final HistoriqueLingeRepository historiqueRepository;
 
-    // ───────────── CRUD ─────────────
 
     @Transactional
     public Etagere creer(Etagere e) {
@@ -116,9 +114,7 @@ public class EtagereService {
         throw new BusinessException("Impossible de générer un code-barres unique.");
     }
 
-    // ───────────── Consultation / recherche ─────────────
 
-    /** Liste filtrée : service, actif, recherche libre (code, code-barres, service), statut (VIDE, DISPONIBLE, PLEINE). */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> rechercher(Long serviceId, Boolean actif, String q, String statut) {
         String recherche = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
@@ -148,7 +144,6 @@ public class EtagereService {
         return resume(e, nomService(e.getServiceId()));
     }
 
-    /** Contenu d'une étagère, filtrable par catégorie et par recherche libre sur le code-barres/désignation. */
     @Transactional(readOnly = true)
     public Map<String, Object> contenu(String idOuCode, CategLinge categorie, String q) {
         Etagere e = trouverParIdOuCode(idOuCode);
@@ -175,7 +170,6 @@ public class EtagereService {
         return rep;
     }
 
-    /** Où se trouve ce linge ? (code-barres ou RFID). */
     @Transactional(readOnly = true)
     public Map<String, Object> localiser(String codeOuTag) {
         Linge l = lingeRepository.findByCodeBarre(codeOuTag).orElse(null);
@@ -201,7 +195,6 @@ public class EtagereService {
         return rep;
     }
 
-    /** Étagère suggérée pour un linge plié (même service, première non pleine ; uniformes → étagère d'uniformes). */
     @Transactional(readOnly = true)
     public Map<String, Object> suggerer(String codeOuTag) {
         Linge l = lingeRepository.findByCodeBarre(codeOuTag).orElse(null);
@@ -230,7 +223,7 @@ public class EtagereService {
         return rep;
     }
 
-    // ───────────── Rangement ─────────────
+
 
     @Transactional
     public Map<String, Object> rangerParCodes(String codeOuTag, String codeBarreEtagere, String matriculeAgent, boolean forcer) {
@@ -252,7 +245,6 @@ public class EtagereService {
         return localiser(l.getCodeBarre());
     }
 
-    /** Range un linge plié sur une étagère (contrôles : état PLIE, service, capacité, étagère active). */
     @Transactional
     public void ranger(Linge linge, String codeBarreEtagere, Personnel agent, boolean forcer) {
         Etagere e = etagereRepository.findByCodeBarre(codeBarreEtagere.trim())
@@ -298,10 +290,7 @@ public class EtagereService {
                 .build());
     }
 
-    /**
-     * Range un linge en réclamation (hors service) sur une étagère « hors service ».
-     * codeBarreEtagere absent = première étagère hors service disponible.
-     */
+
     @Transactional
     public Map<String, Object> rangerHorsServiceParCodes(String codeOuTag, String codeBarreEtagere, String matriculeAgent) {
         Personnel agent = matriculeAgent == null || matriculeAgent.isBlank() ? null : personnelRepository.findByCodeBarre(matriculeAgent);
@@ -318,7 +307,6 @@ public class EtagereService {
         return localiser(l.getCodeBarre());
     }
 
-    /** Retire un linge de son étagère (sans changer son état). */
     @Transactional
     public Map<String, Object> retirer(String codeOuTag) {
         Linge l = lingeRepository.findByCodeBarre(codeOuTag).orElse(null);
@@ -329,11 +317,7 @@ public class EtagereService {
         return localiser(l.getCodeBarre());
     }
 
-    /**
-     * Range un linge déclaré en panne sur une étagère « hors service ».
-     * Étagère indiquée (code-barres) ou, à défaut, la première étagère hors service non pleine.
-     * Retourne l'étagère utilisée, ou null si aucune étagère hors service n'est définie (la réclamation n'est jamais bloquée).
-     */
+
     @Transactional
     public Etagere rangerPanne(Linge linge, String codeBarreEtagere, Long personnelId) {
         Etagere cible = null;
@@ -373,7 +357,6 @@ public class EtagereService {
         return cible;
     }
 
-    // ───────────── Utilitaires ─────────────
 
     private Etagere trouver(Long id) {
         return etagereRepository.findById(id)

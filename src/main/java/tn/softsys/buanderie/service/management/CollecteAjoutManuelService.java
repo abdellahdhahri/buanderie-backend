@@ -327,10 +327,7 @@ public class CollecteAjoutManuelService {
         return Nature.SERVICE;
     }
 
-    /**
-     * Un linge « attendu » est déjà compté dans nbAttendus à l'ouverture de la
-     * collecte : il ne faut pas l'ajouter une seconde fois.
-     */
+
     private boolean estAttendu(Nature nature, Collecte collecte, Linge linge) {
         if (linge.getEtat() != EtatLinge.LIVRE) {
             return false;

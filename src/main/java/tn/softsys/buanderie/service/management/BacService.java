@@ -74,11 +74,7 @@ public class BacService {
                 .toList();
     }
 
-    /**
-     * Modifie les champs internes d'un bac : seuls les champs fournis changent. Pour un bac importé de CUBIX,
-     * le code et la désignation appartiennent à CUBIX (ils ne sont pas modifiés ici) ; l'état du bac reste géré
-     * par les opérations (tri, lavage...).
-     */
+
     @Transactional
     public Bac modifier(Long id, BacDTO dto) {
         Bac bac = bacRepository.findById(id)

@@ -23,7 +23,6 @@ public class TriParametreService {
 
     private static final String CLE_CRITERES = "TRI_CRITERES";
     private static final String CLE_MODE = "TRI_MODE";
-    /** Ancien réglage (tri par couleur seul) : lu en repli pour ne rien casser. */
     private static final String CLE_ANCIEN = "TRI_COULEUR_MODE";
 
     private final ParametreApplicationRepository parametres;
@@ -39,7 +38,6 @@ public class TriParametreService {
         return ancien == ModeTriCouleur.OFF ? EnumSet.noneOf(CritereTri.class) : EnumSet.of(CritereTri.COULEUR);
     }
 
-    /** AVERTIR ou STRICT (STRICT par défaut). */
     @Transactional(readOnly = true)
     public ModeTriCouleur getMode() {
         var p = parametres.findById(CLE_MODE).orElse(null);
@@ -90,7 +88,6 @@ public class TriParametreService {
 
     // ------------------------------------------------------------------ compatibilité avec l'ancien endpoint couleur
 
-    /** Ancien mode « tri par couleur » : OFF si COULEUR n'est pas actif, sinon le mode courant. */
     @Transactional(readOnly = true)
     public ModeTriCouleur modeCouleur() {
         return getCriteres().contains(CritereTri.COULEUR) ? getMode() : ModeTriCouleur.OFF;

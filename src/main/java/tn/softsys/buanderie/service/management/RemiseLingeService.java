@@ -109,8 +109,7 @@ public class RemiseLingeService {
             );
         }
 
-        // l'agent qui scanne son badge reçoit lui-même ses linges : sans « id », ce sont ses collectes
-        // (et celles de son service d'affectation) qui sont remises
+
         if (id == null) {
             id = personnelRemise.getId();
         }
