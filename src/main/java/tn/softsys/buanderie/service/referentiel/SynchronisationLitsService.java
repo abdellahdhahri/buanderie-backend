@@ -37,6 +37,8 @@ import tn.softsys.buanderie.repository.LitRepository;
 @Service
 public class SynchronisationLitsService {
 
+    private static final int TAILLE_PAGE = 200;
+
     private final IntegrationService integrationService;
     private final ConnecteurRest connecteur;
     private final LitRepository litRepository;
@@ -137,54 +139,15 @@ public class SynchronisationLitsService {
         ConfigurationIntegration config = integrationService.getConfiguration();
         String url = integrationService.urlComplete(Referentiel.LIT);
 
-        if (config.getTypeConnecteur() == TypeConnecteur.CUBIX) {
-            return recupererParChambre(url, config, endpoint, champs, test);
-        }
+        // CUBIX (BuanderieApi/Lits) : une seule lecture paginée de tous les lits (test = première page seulement)
+        List<JsonNode> elements = config.getTypeConnecteur() == TypeConnecteur.CUBIX
+                ? connecteur.recupererListePaginee(url, config, endpoint.getCheminListe(), TAILLE_PAGE, test ? 1 : 0)
+                : connecteur.recupererListe(url, config, endpoint.getCheminListe());
 
-        return connecteur.recupererListe(url, config, endpoint.getCheminListe()).stream()
+        return elements.stream()
                 .map(e -> convertir(e, champs))
                 .filter(d -> d.idExterne != null)
                 .toList();
-    }
-
-    private List<DonneeLit> recupererParChambre(String url, ConfigurationIntegration config,
-                                                EndpointIntegration endpoint, Map<String, String> champs,
-                                                boolean test) {
-        List<Chambre> chambres = chambreRepository.findBySource(SourceDonnee.EXTERNE).stream()
-                .filter(c -> c.getIdExterne() != null && !Boolean.FALSE.equals(c.getActif()))
-                .toList();
-
-        if (chambres.isEmpty()) {
-            throw new BusinessException("Aucune chambre synchronisée : synchronisez d'abord les chambres.");
-        }
-
-        List<Chambre> cibles = test ? chambres.subList(0, 1) : chambres;
-        List<DonneeLit> resultat = new ArrayList<>();
-        int traitees = 0;
-
-        for (Chambre chambre : cibles) {
-            String urlChambre = UriComponentsBuilder.fromUriString(url)
-                    .replaceQueryParam("chambreId", chambre.getIdExterne())
-                    .build()
-                    .toUriString();
-
-            for (JsonNode element : connecteur.recupererListe(urlChambre, config, endpoint.getCheminListe())) {
-                DonneeLit d = convertir(element, champs);
-                if (d.chambreIdExterne == null) {
-                    d.chambreIdExterne = chambre.getIdExterne();
-                }
-                if (d.idExterne != null) {
-                    resultat.add(d);
-                }
-            }
-
-            traitees++;
-            if (traitees % 50 == 0) {
-                log.info("Synchronisation des lits : {}/{} chambres lues", traitees, cibles.size());
-            }
-        }
-
-        return resultat;
     }
 
     private DonneeLit convertir(JsonNode element, Map<String, String> champs) {

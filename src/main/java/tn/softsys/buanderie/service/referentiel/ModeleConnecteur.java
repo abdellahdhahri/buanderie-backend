@@ -35,13 +35,13 @@ public final class ModeleConnecteur {
     );
 
     private static final Map<Referentiel, String> CHEMINS_CUBIX = Map.of(
-            Referentiel.PERSONNEL, "/Importer/BuanderieImport/GetPersonnels",
-            Referentiel.SERVICE, "/Importer/BuanderieImport/GetServices",
-            Referentiel.CHAMBRE, "/Importer/BuanderieImport/Chambres",
-            Referentiel.LIT, "/Importer/BuanderieImport/LitsParChambre",
-            Referentiel.LIT_INFECTE, "/Importer/BuanderieImport/GetLitsInfectes",
+            Referentiel.PERSONNEL, "/BuanderieApi/Personnels",
+            Referentiel.SERVICE, "/BuanderieApi/Services",
+            Referentiel.CHAMBRE, "/BuanderieApi/Chambres",
+            Referentiel.LIT, "/BuanderieApi/Lits",
+            Referentiel.LIT_INFECTE, "/BuanderieApi/LitsInfectes",
             Referentiel.ARSENAL, "/BuanderieApi/Arsenaux",
-            Referentiel.EMPLACEMENT, "/BuanderieApi/Arsenaux",       // même appel : emplacements imbriqués dans chaque arsenal
+            Referentiel.EMPLACEMENT, "/BuanderieApi/Emplacements",   // liste à plat avec arsenalId
             Referentiel.LINGE, "/BuanderieApi/Linges",
             Referentiel.MACHINE, "/BuanderieApi/Machines",
             Referentiel.BAC, "/BuanderieApi/Bacs"
@@ -72,18 +72,8 @@ public final class ModeleConnecteur {
     }
 
     public static String cheminListe(TypeConnecteur type, Referentiel referentiel) {
-        if (type == TypeConnecteur.CUBIX
-                && (referentiel == Referentiel.MACHINE || referentiel == Referentiel.LINGE
-                || referentiel == Referentiel.BAC
-                || referentiel == Referentiel.ARSENAL || referentiel == Referentiel.EMPLACEMENT)) {
-            return "items";                                  // nouvelle API : {ok,total,page,pageSize,items}
-        }
-        if (type == TypeConnecteur.CUBIX
-                && (referentiel == Referentiel.SERVICE
-                || referentiel == Referentiel.CHAMBRE
-                || referentiel == Referentiel.LIT
-                || referentiel == Referentiel.LIT_INFECTE)) {
-            return "Data";
+        if (type == TypeConnecteur.CUBIX) {
+            return "items";                                  // API BuanderieApi : {ok,total,page,pageSize,items}
         }
         return null;
     }
@@ -93,11 +83,11 @@ public final class ModeleConnecteur {
         if (referentiel == Referentiel.SERVICE) {
             switch (type) {
                 case CUBIX -> {
-                    champs.put("idExterne", "ID");
-                    champs.put("code", "Code");
-                    champs.put("nom", "Description");
-                    champs.put("description", "Description");
-                    champs.put("reference", "Ref");
+                    champs.put("idExterne", "id");
+                    champs.put("code", "code");
+                    champs.put("nom", "description");
+                    champs.put("description", "description");
+                    champs.put("reference", "reference");
                 }
                 case STANDARD -> CHAMPS.get(Referentiel.SERVICE).forEach(c -> champs.put(c, c));
                 case PERSONNALISE -> {
@@ -138,10 +128,10 @@ public final class ModeleConnecteur {
         if (referentiel == Referentiel.CHAMBRE) {
             switch (type) {
                 case CUBIX -> {
-                    champs.put("idExterne", "Id");
-                    champs.put("code", "Code");
-                    champs.put("codeBarre", "CodeBarre");
-                    champs.put("serviceId", "ServiceId");
+                    champs.put("idExterne", "id");
+                    champs.put("code", "code");
+                    champs.put("codeBarre", "codeBarre");
+                    champs.put("serviceId", "serviceId");
                 }
                 case STANDARD -> CHAMPS.get(Referentiel.CHAMBRE).forEach(c -> champs.put(c, c));
                 case PERSONNALISE -> {
@@ -152,11 +142,11 @@ public final class ModeleConnecteur {
         if (referentiel == Referentiel.LIT) {
             switch (type) {
                 case CUBIX -> {
-                    champs.put("idExterne", "Id");
-                    champs.put("chambreId", "ChambreId");
-                    champs.put("code", "Code");
-                    champs.put("description", "Description");
-                    champs.put("etat", "Etat");
+                    champs.put("idExterne", "id");
+                    champs.put("chambreId", "chambreId");
+                    champs.put("code", "code");
+                    champs.put("description", "description");
+                    champs.put("etat", "etat");
                 }
                 case STANDARD -> CHAMPS.get(Referentiel.LIT).forEach(c -> champs.put(c, c));
                 case PERSONNALISE -> {
@@ -167,8 +157,8 @@ public final class ModeleConnecteur {
         if (referentiel == Referentiel.LIT_INFECTE) {
             switch (type) {
                 case CUBIX -> {
-                    champs.put("idExterne", "Id");
-                    champs.put("infecte", "EstInfecte");
+                    champs.put("idExterne", "id");
+                    champs.put("infecte", "estInfecte");
                 }
                 case STANDARD -> CHAMPS.get(Referentiel.LIT_INFECTE).forEach(c -> champs.put(c, c));
                 case PERSONNALISE -> {
@@ -193,10 +183,11 @@ public final class ModeleConnecteur {
         if (referentiel == Referentiel.EMPLACEMENT) {
             switch (type) {
                 case CUBIX -> {
-                    // emplacements imbriqués dans Arsenaux : « arsenalId » est ajouté à chacun (id de l'arsenal parent)
+                    // nouvelle API BuanderieApi/Emplacements (liste à plat)
                     champs.put("idExterne", "id");
                     champs.put("arsenalId", "arsenalId");
                     champs.put("nom", "nom");
+                    champs.put("numero", "numero");
                     champs.put("codeBarre", "codeBarre");
                 }
                 case STANDARD -> CHAMPS.get(Referentiel.EMPLACEMENT).forEach(c -> champs.put(c, c));
@@ -224,15 +215,13 @@ public final class ModeleConnecteur {
         }
         switch (type) {
             case CUBIX -> {
-                champs.put("idExterne", "Id");
-                champs.put("nom", "Nom");
-                champs.put("prenom", "Prenom");
-                champs.put("matricule", "Matricule");
-                champs.put("codeBarre", "CodeBarre");
-                champs.put("fonction", "Fonction");
-                champs.put("fonctionId", "FonctionID");
-                champs.put("serviceId", "ServiceID");
-                champs.put("masque", "estMasquer");
+                champs.put("idExterne", "id");
+                champs.put("nom", "nom");
+                champs.put("prenom", "prenom");
+                champs.put("matricule", "matricule");
+                champs.put("codeBarre", "codeBarre");
+                champs.put("fonctionId", "fonctionId");
+                champs.put("serviceId", "serviceId");
             }
             case STANDARD -> CHAMPS.get(Referentiel.PERSONNEL).forEach(c -> champs.put(c, c));
             case PERSONNALISE -> {

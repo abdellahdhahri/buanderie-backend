@@ -17,11 +17,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import lombok.extern.slf4j.Slf4j;
+import tn.softsys.buanderie.entity.ConfigurationIntegration;
 import tn.softsys.buanderie.entity.EndpointIntegration;
 import tn.softsys.buanderie.entity.JournalSynchronisation;
 import tn.softsys.buanderie.entity.ServiceEntity;
 import tn.softsys.buanderie.entity.enums.Referentiel;
 import tn.softsys.buanderie.entity.enums.SourceDonnee;
+import tn.softsys.buanderie.entity.enums.TypeConnecteur;
 import tn.softsys.buanderie.exception.BusinessException;
 import tn.softsys.buanderie.repository.JournalSynchronisationRepository;
 import tn.softsys.buanderie.repository.ServiceRepository;
@@ -29,6 +31,8 @@ import tn.softsys.buanderie.repository.ServiceRepository;
 @Slf4j
 @Service
 public class SynchronisationServicesService {
+
+    private static final int TAILLE_PAGE = 200;
 
     private final IntegrationService integrationService;
     private final ConnecteurRest connecteur;
@@ -111,10 +115,12 @@ public class SynchronisationServicesService {
             throw new BusinessException("La correspondance du champ « idExterne » des services n'est pas configurée.");
         }
 
-        List<JsonNode> elements = connecteur.recupererListe(
-                integrationService.urlComplete(Referentiel.SERVICE),
-                integrationService.getConfiguration(),
-                endpoint.getCheminListe());
+        ConfigurationIntegration config = integrationService.getConfiguration();
+        String url = integrationService.urlComplete(Referentiel.SERVICE);
+
+        List<JsonNode> elements = config.getTypeConnecteur() == TypeConnecteur.CUBIX
+                ? connecteur.recupererListePaginee(url, config, endpoint.getCheminListe(), TAILLE_PAGE, 0)
+                : connecteur.recupererListe(url, config, endpoint.getCheminListe());
 
         return elements.stream()
                 .map(e -> convertir(e, champs))

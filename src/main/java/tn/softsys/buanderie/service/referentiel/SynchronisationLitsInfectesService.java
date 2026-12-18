@@ -21,6 +21,7 @@ import tn.softsys.buanderie.entity.JournalSynchronisation;
 import tn.softsys.buanderie.entity.Lit;
 import tn.softsys.buanderie.entity.enums.Referentiel;
 import tn.softsys.buanderie.entity.enums.SourceDonnee;
+import tn.softsys.buanderie.entity.enums.TypeConnecteur;
 import tn.softsys.buanderie.exception.BusinessException;
 import tn.softsys.buanderie.repository.JournalSynchronisationRepository;
 import tn.softsys.buanderie.repository.LitRepository;
@@ -28,6 +29,8 @@ import tn.softsys.buanderie.repository.LitRepository;
 @Slf4j
 @Service
 public class SynchronisationLitsInfectesService {
+
+    private static final int TAILLE_PAGE = 200;
 
     private final IntegrationService integrationService;
     private final ConnecteurRest connecteur;
@@ -37,9 +40,11 @@ public class SynchronisationLitsInfectesService {
 
     private final Object verrou = new Object();
 
+    /** Au plus ce nombre de lits peut redevenir « non infecté » en une synchronisation, sans autre contrôle. */
     @org.springframework.beans.factory.annotation.Value("${lits-infectes.retraits-autorises:5}")
     private int retraitsAutorises;
 
+    /** Au-delà, la synchronisation est refusée si plus de ce pourcentage des lits infectés est retiré d'un coup. */
     @org.springframework.beans.factory.annotation.Value("${lits-infectes.seuil-retrait-pct:50}")
     private int seuilRetraitPct;
 
@@ -134,7 +139,9 @@ public class SynchronisationLitsInfectesService {
         ConfigurationIntegration config = integrationService.getConfiguration();
         String url = integrationService.urlComplete(Referentiel.LIT_INFECTE);
 
-        List<JsonNode> elements = connecteur.recupererListe(url, config, endpoint.getCheminListe());
+        List<JsonNode> elements = config.getTypeConnecteur() == TypeConnecteur.CUBIX
+                ? connecteur.recupererListePaginee(url, config, endpoint.getCheminListe(), TAILLE_PAGE, 0)
+                : connecteur.recupererListe(url, config, endpoint.getCheminListe());
 
         return elements.stream()
                 .map(e -> convertir(e, champs))
