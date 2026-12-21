@@ -37,10 +37,21 @@ public class FamilleCouleurController {
         return service.modifier(id, f);
     }
 
+    @PutMapping("/{id}/couleurs")
+    public java.util.Map<String, Object> affecterCouleurs(@PathVariable Long id, @RequestBody AffectationRequest r) {
+        return service.affecterCouleurs(id, r.getCouleurIds(), Boolean.TRUE.equals(r.getRetirerAutres()));
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> supprimer(@PathVariable Long id) {
         service.supprimer(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @lombok.Data
+    public static class AffectationRequest {
+        private List<Long> couleurIds;
+        private Boolean retirerAutres;
     }
 
     @lombok.Data

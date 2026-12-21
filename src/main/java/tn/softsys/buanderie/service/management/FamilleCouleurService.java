@@ -51,6 +51,32 @@ public class FamilleCouleurService {
     }
 
     @Transactional
+    public java.util.Map<String, Object> affecterCouleurs(Long familleId, List<Long> couleurIds, boolean retirerAutres) {
+        FamilleCouleur f = repository.findById(familleId).orElseThrow(() -> new BusinessException("Famille introuvable."));
+        List<Long> ids = couleurIds == null ? List.of() : couleurIds.stream().filter(java.util.Objects::nonNull).distinct().toList();
+        List<tn.softsys.buanderie.entity.CouleurLinge> couleurs = couleurRepository.findAllById(ids);
+        if (couleurs.size() != ids.size()) {
+            throw new BusinessException("Une ou plusieurs couleurs sont introuvables.");
+        }
+        int retirees = 0;
+        if (retirerAutres) {
+            List<tn.softsys.buanderie.entity.CouleurLinge> autres = couleurRepository.findAll().stream()
+                    .filter(c -> familleId.equals(c.getFamilleId()) && !ids.contains(c.getId()))
+                    .toList();
+            autres.forEach(c -> c.setFamilleId(null));
+            couleurRepository.saveAll(autres);
+            retirees = autres.size();
+        }
+        couleurs.forEach(c -> c.setFamilleId(familleId));
+        couleurRepository.saveAll(couleurs);
+        java.util.Map<String, Object> r = new java.util.LinkedHashMap<>();
+        r.put("famille", f);
+        r.put("nbCouleursAffectees", couleurs.size());
+        r.put("nbCouleursRetirees", retirees);
+        return r;
+    }
+
+    @Transactional
     public FamilleCouleur modifier(Long id, FamilleCouleur d) {
         FamilleCouleur f = repository.findById(id).orElseThrow(() -> new BusinessException("Famille introuvable."));
         String nom = nomValide(d);
