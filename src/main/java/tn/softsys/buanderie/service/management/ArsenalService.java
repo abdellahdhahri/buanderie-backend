@@ -55,8 +55,13 @@ public class ArsenalService {
                         new RuntimeException("Arsenal introuvable avec l'id : " + id)
                 );
 
-        arsenal.setNom(arsenalDetails.getNom());
-        arsenal.setServiceId(arsenalDetails.getServiceId());
+        boolean importe = arsenal.getSource() == tn.softsys.buanderie.entity.enums.SourceDonnee.EXTERNE;
+        if (!importe && arsenalDetails.getNom() != null && !arsenalDetails.getNom().isBlank()) {
+            arsenal.setNom(arsenalDetails.getNom().trim());
+        }
+        if (arsenalDetails.getServiceId() != null) {
+            arsenal.setServiceId(arsenalDetails.getServiceId());
+        }
 
 
 
