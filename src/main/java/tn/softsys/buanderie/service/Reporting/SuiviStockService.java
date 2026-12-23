@@ -90,7 +90,15 @@ public class SuiviStockService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> getLingesParZone(ZoneStock zone, Long serviceId, CategLinge categorie, int page, int size) {
-        Set<EtatLinge> etats = etatsDeLaZone(zone);
+        // zone facultative : sans zone, on liste les linges de toutes les zones
+        Set<EtatLinge> etats = new java.util.HashSet<>();
+        if (zone == null) {
+            for (ZoneStock z : ZoneStock.values()) {
+                etats.addAll(etatsDeLaZone(z));
+            }
+        } else {
+            etats = etatsDeLaZone(zone);
+        }
 
         List<Linge> source = serviceId == null
                 ? suiviStockRepository.findLingesParEtats(etats, SORTIS_DU_PARC)
@@ -98,7 +106,7 @@ public class SuiviStockService {
 
         List<Map<String, Object>> linges = source
                 .stream()
-                .filter(l -> zone(l.getEtat(), l.getArsenalEmplacementID() != null,
+                .filter(l -> zone == null || zone(l.getEtat(), l.getArsenalEmplacementID() != null,
                         l.getLitId() != null || l.getChambreId() != null,
                         l.getPorteurId() != null) == zone)
                 .filter(l -> categorie == null || l.getCategorie() == categorie)
@@ -110,7 +118,7 @@ public class SuiviStockService {
         int fin = Math.min(debut + taille, linges.size());
 
         Map<String, Object> reponse = new LinkedHashMap<>();
-        reponse.put("zone", zone.name());
+        reponse.put("zone", zone != null ? zone.name() : null);
         reponse.put("serviceId", serviceId);
         reponse.put("categorie", categorie != null ? categorie.name() : null);
         reponse.put("total", linges.size());
@@ -145,9 +153,6 @@ public class SuiviStockService {
         if (etat == EtatLinge.STOCKE) {
             return enArsenal ? ZoneStock.OFFICE : ZoneStock.STOCK_NON_RANGE;
         }
-        if (etat == EtatLinge.EN_TRANSPORT) {
-            return ZoneStock.A_RANGER;   // remis à l'agent de collecte, pas encore rangé à l'arsenal
-        }
         if (etat == EtatLinge.LIVRE || etat == EtatLinge.PROPRE) {
             if (avecPorteur) {
                 return ZoneStock.PORTEURS;
@@ -173,8 +178,7 @@ public class SuiviStockService {
         return switch (zone) {
             case OFFICE, STOCK_NON_RANGE -> EnumSet.of(EtatLinge.STOCKE);
             case CHAMBRES -> EnumSet.of(EtatLinge.LIVRE, EtatLinge.PROPRE);
-            case PORTEURS -> EnumSet.of(EtatLinge.LIVRE);
-            case A_RANGER -> EnumSet.of(EtatLinge.LIVRE, EtatLinge.EN_TRANSPORT);
+            case PORTEURS, A_RANGER -> EnumSet.of(EtatLinge.LIVRE);
             case SALE -> ETATS_SALE;
             case CIRCUIT_BUANDERIE -> ETATS_CIRCUIT;
             case PERTES -> ETATS_PERTES;

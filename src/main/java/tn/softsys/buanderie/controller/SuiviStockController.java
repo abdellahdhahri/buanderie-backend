@@ -28,7 +28,7 @@ public class SuiviStockController {
 
     @GetMapping("/linges")
     public Map<String, Object> getLingesParZone(
-            @RequestParam ZoneStock zone,
+            @RequestParam(required = false) ZoneStock zone,
             @RequestParam(required = false) Long serviceId,
             @RequestParam(required = false) CategLinge categorie,
             @RequestParam(defaultValue = "0") int page,
